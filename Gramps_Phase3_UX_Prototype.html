@@ -1,0 +1,1652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gramps — Modernization Prototype (Phase 3: M1–M16)</title>
+<style>
+/* ============ Design tokens (Phase 3 §11.1 — adapted to Gramps identity) ============ */
+:root{
+  --bg:#f4f1ec; --panel:#ffffff; --panel2:#faf8f4; --ink:#2b2620; --sub:#6f675c;
+  --line:#e5ded3; --line2:#d5cbbc;
+  --accent:#b3541e; --accent-soft:#f3e3d7; --accent-ink:#fff;
+  --male:#3d7ea6; --male-soft:#e3eef5; --female:#bd5c7e; --female-soft:#f7e8ee;
+  --unk:#9a917f; --unk-soft:#eeeae1;
+  --err:#b03a2e; --warn:#c07d10; --note:#6e7f4b; --ok:#4e7d3e;
+  --sel:#3f6fb5; --sel-soft:#e7effa;
+  --r:12px; --r-s:8px;
+  --shadow:0 1px 3px rgba(43,38,32,.08),0 8px 28px rgba(43,38,32,.10);
+  --shadow-pop:0 6px 16px rgba(43,38,32,.18),0 20px 50px rgba(43,38,32,.22);
+  --fs:15px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow-x:hidden}
+body{
+  font:var(--fs)/1.45 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:var(--bg); color:var(--ink); overflow:hidden;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,select{font:inherit;color:var(--ink)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#cfc6b8;border-radius:6px;border:2px solid var(--bg)}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ============ App shell ============ */
+#app{display:grid;grid-template-rows:52px 1fr;height:100%}
+#topbar{
+  display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--panel);
+  border-bottom:1px solid var(--line);position:relative;z-index:40;
+}
+#brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:16px;white-space:nowrap}
+#brand .logo{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,var(--accent),#7a3a16);
+  color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800}
+#brand small{display:block;font-weight:500;font-size:10.5px;color:var(--sub);letter-spacing:.4px;text-transform:uppercase}
+#hamb{display:none;font-size:20px;padding:4px 8px;border-radius:8px}
+#hamb:hover{background:var(--accent-soft)}
+.tchip{
+  display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;
+  background:var(--panel2);border:1px solid var(--line);font-size:12.5px;color:var(--sub);white-space:nowrap;
+}
+.tchip b{color:var(--ink);font-weight:650}
+#searchBtn{margin-left:auto}
+.tbtn{
+  display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:9px;
+  border:1px solid var(--line);background:var(--panel);font-size:13.5px;font-weight:600;
+}
+.tbtn:hover{background:var(--panel2)}
+.tbtn.accent{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.tbtn.accent:hover{filter:brightness(1.06)}
+.tbtn .n{background:var(--err);color:#fff;border-radius:99px;font-size:10.5px;padding:1px 7px;font-weight:700}
+.tbtn .n.w{background:var(--warn)}
+#careBtn .dot{position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:50%;background:var(--warn);border:2px solid var(--panel)}
+#careBtn{position:relative}
+
+#main{display:grid;grid-template-columns:208px 1fr 316px;min-height:0}
+
+/* ============ Left navigator ============ */
+#nav{background:var(--panel);border-right:1px solid var(--line);padding:10px 8px;display:flex;flex-direction:column;gap:2px;overflow-y:auto}
+#nav .lbl{font-size:10.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--sub);font-weight:700;padding:10px 10px 4px}
+.nvi{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:9px;font-size:14px;font-weight:600;color:var(--sub);text-align:left;width:100%}
+.nvi .ic{width:20px;text-align:center;font-size:16px}
+.nvi:hover{background:var(--panel2);color:var(--ink)}
+.nvi.on{background:var(--accent-soft);color:var(--accent)}
+.nvi .mini{margin-left:auto;font-size:11px;color:var(--sub);font-weight:600}
+#navFoot{margin-top:auto;padding:10px;font-size:11px;color:var(--sub);line-height:1.5}
+
+/* ============ Center stage ============ */
+#stage{min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
+#viewbar{
+  display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--line);
+  background:var(--panel2);flex-wrap:wrap;position:relative;z-index:5;
+}
+#viewbar h1{font-size:15.5px;font-weight:700}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:2px;gap:2px}
+.seg button{padding:5px 11px;border-radius:7px;font-size:12.5px;font-weight:600;color:var(--sub)}
+.seg button.on{background:var(--accent);color:var(--accent-ink)}
+.seg button:not(.on):hover{background:var(--panel2)}
+.vb-sp{flex:1}
+.hintbar{
+  margin:0 14px;margin-top:10px;background:var(--accent-soft);border:1px solid #e8c9b0;border-radius:10px;
+  padding:9px 13px;font-size:13.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+}
+.hintbar b{color:var(--accent)}
+#view{flex:1;overflow:auto;padding:16px;position:relative}
+
+/* ============ Tree canvas & connectors ============ */
+#treeWrap{position:relative;min-height:100%;min-width:fit-content}
+#connectors{position:absolute;inset:0;pointer-events:none}
+.genrow{display:flex;justify-content:center;gap:46px;margin-bottom:64px;position:relative;flex-wrap:nowrap;width:max-content;margin-left:auto;margin-right:auto}
+.unit{display:flex;flex-direction:column;align-items:center}
+.couple{display:flex;gap:34px;align-items:flex-start;position:relative}
+.marriageGlyph{
+  position:absolute;left:50%;top:44px;transform:translateX(-50%);width:30px;height:20px;border-radius:6px;
+  background:var(--panel);border:1.5px solid var(--line2);display:flex;align-items:center;justify-content:center;
+  z-index:2;
+}
+.marriageGlyph .ring{width:9px;height:9px;border:2px solid var(--accent);border-radius:50%;display:inline-block}
+.marriageGlyph .ring+.ring{margin-left:-4px}
+.sibsRow{display:flex;gap:34px;justify-content:center;flex-wrap:nowrap}
+
+/* ============ Person card grammar (M11) ============ */
+.pcard{
+  width:168px;border-radius:14px;background:var(--panel);border:2px solid var(--line2);
+  padding:10px 10px 9px;position:relative;cursor:pointer;transition:box-shadow .15s,border-color .15s,transform .15s;
+  text-align:center;flex:0 0 auto;
+}
+.pcard:hover{box-shadow:var(--shadow)}
+.pcard.sel{border-color:var(--sel);box-shadow:0 0 0 3px var(--sel-soft)}
+.pcard.male{border-color:var(--male)} .pcard.female{border-color:var(--female)}
+body:not(.vivid) .pcard.male{border-color:var(--line2)} body:not(.vivid) .pcard.female{border-color:var(--line2)}
+.avatar{
+  width:52px;height:52px;border-radius:50%;margin:2px auto 7px;display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:17px;color:#fff;background:var(--unk);position:relative;
+}
+.pcard.male .avatar{background:var(--male)} .pcard.female .avatar{background:var(--female)}
+body:not(.vivid) .pcard.male .avatar{background:#8b9198} body:not(.vivid) .pcard.female .avatar{background:#8b9198}
+.avatar .cam{
+  position:absolute;right:-4px;bottom:-2px;width:22px;height:22px;border-radius:50%;background:var(--panel);
+  border:1.5px solid var(--line2);display:none;align-items:center;justify-content:center;font-size:11px;color:var(--accent);
+}
+.pcard:hover .avatar .cam{display:flex}
+.pname{font-weight:700;font-size:13.5px;line-height:1.25}
+body.ucase .pname .ln{ text-transform:uppercase;font-size:12px;letter-spacing:.4px }
+.pdates{font-size:11.5px;color:var(--sub);margin-top:2px}
+.ribbon{
+  position:absolute;top:-7px;right:10px;background:#2b2620;color:#fff;font-size:9.5px;font-weight:700;
+  letter-spacing:.5px;padding:2px 8px;border-radius:99px;text-transform:uppercase;
+}
+.ribbon.hide{display:none}
+.bday{position:absolute;top:-8px;left:10px;background:#fff;border:1px solid var(--line2);border-radius:99px;
+  font-size:11px;padding:1px 6px}
+.bday.hide{display:none}
+.cardActs{position:absolute;top:6px;left:6px;display:flex;gap:4px;opacity:0;transition:opacity .12s}
+.pcard:hover .cardActs,.pcard:focus-within .cardActs{opacity:1}
+.cardActs button{
+  width:24px;height:24px;border-radius:7px;background:var(--panel);border:1px solid var(--line2);
+  display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--sub);
+}
+.cardActs button:hover{color:var(--accent);border-color:var(--accent)}
+.cardActs .add{color:var(--accent);font-weight:800}
+.srcmeter{display:flex;gap:3px;justify-content:center;margin-top:5px}
+.srcmeter i{width:14px;height:4px;border-radius:2px;background:var(--line2)}
+.srcmeter i.f{background:var(--ok)}
+.flagdot{position:absolute;top:-6px;left:-6px;background:var(--err);color:#fff;font-size:9.5px;font-weight:800;
+  border-radius:99px;padding:2px 6px;border:2px solid var(--panel)}
+
+/* Ghost placeholders (M12) */
+.ghost{
+  width:168px;border-radius:14px;border:2px dashed var(--line2);background:var(--unk-soft);
+  padding:10px;text-align:center;cursor:pointer;flex:0 0 auto;transition:border-color .15s,background .15s;
+}
+.ghost:hover{border-color:var(--accent);background:var(--accent-soft)}
+.ghost .gph{width:52px;height:52px;border-radius:50%;border:2px dashed var(--line2);margin:2px auto 7px;
+  display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:20px}
+.ghost .glabel{font-weight:700;font-size:13px;color:var(--sub)}
+.ghost .gsub{font-size:11px;color:var(--sub);margin-top:3px;line-height:1.3}
+.ghost .gadd{
+  margin-top:7px;display:inline-block;background:var(--accent);color:var(--accent-ink);font-weight:700;
+  font-size:11.5px;padding:4px 12px;border-radius:99px;
+}
+.ghost.g2{width:150px} .ghost.g2 .gph{width:44px;height:44px;font-size:16px}
+
+/* classic mode (§11.2 toggle) */
+body.classic .pcard{border-radius:4px;border:1.5px solid #b8c4d4;background:#eef2f7;padding:8px}
+body.classic .avatar{border-radius:8px;width:40px;height:40px;font-size:14px}
+body.classic .ribbon,body.classic .cardActs,body.classic .bday{display:none!important}
+body.classic .ghost{border-radius:4px;background:#f2efe8}
+
+/* ============ Pedigree & fan ============ */
+#fanBox{display:flex;justify-content:center}
+#fanSvg{max-width:100%;height:auto}
+.fanW{cursor:pointer}
+.fanW:hover path{filter:brightness(.94)}
+.fanLbl{pointer-events:none;font-size:10px;font-weight:600;fill:#2b2620}
+.fanLbl.sm{font-size:8.5px;fill:#6f675c}
+.fanGhost{cursor:pointer}
+.fanGhost path{stroke-dasharray:5 4}
+.pedSlot{display:flex;flex-direction:column;align-items:center;gap:6px}
+.pedGenLbl{font-size:10.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--sub);font-weight:700;
+  text-align:center;margin-bottom:8px;grid-column:1/-1}
+
+/* ============ List view ============ */
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chip{padding:5px 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:12.5px;font-weight:600;color:var(--sub)}
+.chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.tblwrap{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+table.people{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
+table.people th{font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--sub);text-align:left;
+  padding:9px 12px;border-bottom:1px solid var(--line);background:var(--panel2);white-space:nowrap;cursor:pointer}
+table.people td{padding:9px 12px;border-bottom:1px solid var(--line)}
+table.people tr:last-child td{border-bottom:0}
+table.people tbody tr{cursor:pointer}
+table.people tbody tr:hover{background:var(--panel2)}
+table.people tr.sel{background:var(--sel-soft)}
+.gdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+.gdot.m{background:var(--male)} .gdot.f{background:var(--female)} .gdot.u{background:var(--unk)}
+.hintpill{font-size:11px;font-weight:700;border-radius:99px;padding:2px 9px}
+.hintpill.rec{background:#e7effa;color:var(--sel)} .hintpill.dup{background:#f7e8ee;color:var(--female)} .hintpill.none{color:var(--sub);font-weight:500}
+
+/* ============ Dashboard ============ */
+.dash{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.statrow{display:flex;gap:12px;flex-wrap:wrap}
+.stat{flex:1;min-width:130px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:13px 16px}
+.stat b{font-size:24px;font-weight:800;display:block}
+.stat span{font-size:12px;color:var(--sub)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.card h3{font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:var(--sub);margin-bottom:11px}
+.card h3 .cnt{margin-left:6px}
+.nextGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.nitem{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:var(--panel2)}
+.nitem .ic{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;flex:0 0 auto}
+.nitem.g .ic{background:var(--accent-soft);color:var(--accent)}
+.nitem.q .ic{background:#f7e5e2;color:var(--err)}
+.nitem.r .ic{background:var(--sel-soft);color:var(--sel)}
+.nitem.c .ic{background:#efe9e0;color:var(--warn)}
+.nitem .tx{flex:1;min-width:0}
+.nitem .tx b{display:block;font-size:13.5px}
+.nitem .tx span{font-size:12px;color:var(--sub)}
+.nitem button{flex:0 0 auto;align-self:center}
+.sbtn{padding:6px 13px;border-radius:8px;font-size:12.5px;font-weight:700;border:1px solid var(--line);background:var(--panel)}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.accent{background:var(--accent);border-color:var(--accent);color:#fff}
+.sbtn.accent:hover{color:#fff;filter:brightness(1.06)}
+.miniRow{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.miniCard{flex:0 0 118px;border:1px solid var(--line);border-radius:10px;padding:9px 8px;text-align:center;cursor:pointer;background:var(--panel)}
+.miniCard:hover{border-color:var(--sel)}
+.miniCard .avatar{width:36px;height:36px;font-size:13px;margin:0 auto 5px}
+.miniCard b{font-size:11.5px;display:block;line-height:1.2}
+.miniCard span{font-size:10px;color:var(--sub)}
+
+/* ============ Right gramplet sidebar ============ */
+#gramps{background:var(--panel2);border-left:1px solid var(--line);overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px;min-height:0}
+.gtabrow{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:3px}
+.gtabrow button{flex:1;padding:5px 4px;border-radius:7px;font-size:11.5px;font-weight:700;color:var(--sub)}
+.gtabrow button.on{background:var(--accent);color:#fff}
+.gtcount{background:rgba(255,255,255,.25);border-radius:99px;padding:0 6px;font-size:10px;margin-left:4px}
+.gcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:13px 14px}
+.gcard h4{font-size:10.5px;letter-spacing:.9px;text-transform:uppercase;color:var(--sub);margin-bottom:9px;display:flex;align-items:center;gap:6px}
+.gcard h4 .sp{flex:1}
+.gcard h4 button{font-size:11px;color:var(--accent);font-weight:700;text-transform:none;letter-spacing:0}
+/* person panel (M4) */
+#pp .ppTop{display:flex;gap:12px;align-items:center}
+#pp .ppTop .avatar{width:56px;height:56px;font-size:19px;margin:0}
+#pp .ppName{font-weight:800;font-size:16px;line-height:1.2}
+#pp .ppDates{font-size:12px;color:var(--sub);margin-top:2px}
+#pp .ppBadges{display:flex;gap:5px;margin-top:7px;flex-wrap:wrap}
+.badge{font-size:10px;font-weight:800;padding:2px 8px;border-radius:99px;letter-spacing:.4px}
+.badge.dec{background:#2b2620;color:#fff} .badge.liv{background:#e3efe3;color:var(--ok)}
+.badge.err{background:#f7e5e2;color:var(--err)}
+#pp section{margin-top:13px;border-top:1px dashed var(--line);padding-top:11px}
+#pp h5{font-size:10px;letter-spacing:.9px;text-transform:uppercase;color:var(--sub);margin-bottom:8px}
+.famMini{display:flex;gap:8px;flex-wrap:wrap}
+.famMini .miniCard{flex:0 0 100px}
+.factRow{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:4px 0}
+.factRow .k{color:var(--sub)}
+.factRow .v{text-align:right;font-weight:600}
+.citeMeter{display:inline-flex;gap:3px;margin-left:6px;vertical-align:middle}
+.citeMeter i{width:10px;height:4px;background:var(--line2);border-radius:2px}
+.citeMeter i.f{background:var(--ok)}
+.mediaStrip{display:flex;gap:7px;overflow-x:auto}
+.mediaStrip .ph{flex:0 0 62px;height:62px;border-radius:8px;background:linear-gradient(135deg,#e8dfd2,#d8ccba);
+  display:flex;align-items:center;justify-content:center;color:#a2947d;font-size:18px;border:1px solid var(--line)}
+.flagRow{display:flex;gap:8px;align-items:flex-start;background:#fdf3f1;border:1px solid #f0d3cd;border-radius:9px;padding:8px 10px;font-size:12.5px;margin-bottom:7px}
+.flagRow .sev{font-weight:800;font-size:10.5px;border-radius:6px;padding:2px 6px;flex:0 0 auto;color:#fff}
+.flagRow .sev.E{background:var(--err)} .flagRow .sev.W{background:var(--warn)} .flagRow .sev.N{background:var(--note)}
+.flagRow .go{margin-left:auto;font-weight:700;color:var(--accent);font-size:12px;white-space:nowrap}
+.ppActs{display:flex;gap:8px;margin-top:13px}
+.ppActs .sbtn{flex:1}
+/* checker gramplet (M2) */
+.sevTabs{display:flex;gap:6px;margin-bottom:9px}
+.sevTabs button{flex:1;font-size:11px;font-weight:800;padding:5px 4px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--sub)}
+.sevTabs button.on{border-width:1.5px}
+.sevTabs button.on.E{border-color:var(--err);color:var(--err)}
+.sevTabs button.on.W{border-color:var(--warn);color:var(--warn)}
+.sevTabs button.on.N{border-color:var(--note);color:var(--note)}
+.ckRow{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line);font-size:12.5px}
+.ckRow:last-child{border-bottom:0}
+.ckRow .sev{font-weight:800;font-size:10.5px;border-radius:6px;padding:2px 6px;color:#fff;flex:0 0 auto}
+.ckRow .sev.E{background:var(--err)} .ckRow .sev.W{background:var(--warn)} .ckRow .sev.N{background:var(--note)}
+.ckRow .tx{flex:1;min-width:0}
+.ckRow .tx span{color:var(--sub);font-size:11.5px;display:block}
+.ckRow .act{display:flex;gap:5px;flex:0 0 auto}
+.ckRow .act button{font-size:11px;font-weight:700;color:var(--accent);padding:2px 6px;border-radius:6px;border:1px solid var(--line)}
+.ckRow .act button:hover{border-color:var(--accent)}
+.ckRow .act .ign{color:var(--sub)}
+.ckEmpty{font-size:12.5px;color:var(--sub);padding:10px 4px;text-align:center}
+.showIgn{font-size:11.5px;color:var(--sub);margin-top:8px;display:flex;gap:6px;align-items:center}
+/* next-steps gramplet */
+.nsRow{display:flex;gap:9px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line);font-size:12.5px}
+.nsRow:last-child{border-bottom:0}
+.nsRow .ic{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;flex:0 0 auto}
+.nsRow.g .ic{background:var(--accent-soft);color:var(--accent)}
+.nsRow.q .ic{background:#f7e5e2;color:var(--err)}
+.nsRow.r .ic{background:var(--sel-soft);color:var(--sel)}
+.nsRow.c .ic{background:#efe9e0;color:var(--warn)}
+.nsRow .tx{flex:1;min-width:0}
+.nsRow .go{font-weight:700;color:var(--accent);font-size:12px;white-space:nowrap}
+/* worklist gramplet */
+.wlRow{display:flex;gap:9px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line);font-size:12.5px;cursor:pointer}
+.wlRow:last-child{border-bottom:0}
+.wlRow .k{width:22px;height:22px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex:0 0 auto}
+.wlRow .k.q{background:#f7e5e2;color:var(--err)} .wlRow .k.u{background:var(--sel-soft);color:var(--sel)} .wlRow .k.c{background:#efe9e0;color:var(--warn)}
+.wlRow .tx{flex:1;min-width:0}
+.wlRow .tx span{display:block;font-size:11px;color:var(--sub)}
+
+/* ============ Overlays: dim + modal ============ */
+.dim{position:fixed;inset:0;background:rgba(43,38,32,.45);backdrop-filter:blur(2px);z-index:100;display:none;
+  align-items:center;justify-content:center;padding:18px;opacity:0;transition:opacity .18s}
+.dim.open{display:flex;opacity:1}
+.dim.open .modal{transform:scale(1);opacity:1}
+.modal{background:var(--panel);border-radius:16px;box-shadow:var(--shadow-pop);width:520px;max-width:100%;
+  max-height:92vh;overflow:auto;transform:scale(.97);opacity:0;transition:transform .18s,opacity .18s}
+.modal .mhead{display:flex;align-items:center;gap:10px;padding:15px 18px 0}
+.modal .mhead h2{font-size:17px;font-weight:800;flex:1}
+.modal .mhead .x{width:30px;height:30px;border-radius:8px;font-size:15px;color:var(--sub)}
+.modal .mhead .x:hover{background:var(--panel2)}
+.modal .mbody{padding:14px 18px 18px}
+.mfoot{display:flex;gap:9px;justify-content:flex-end;padding:0 18px 18px;align-items:center}
+.mfoot .note{margin-right:auto;font-size:12px;color:var(--sub)}
+.frow{margin-bottom:12px}
+.frow label{display:block;font-size:11.5px;font-weight:700;color:var(--sub);letter-spacing:.5px;text-transform:uppercase;margin-bottom:5px}
+.frow input[type=text],.frow input[type=number],.frow select{
+  width:100%;border:1.5px solid var(--line2);border-radius:9px;padding:9px 12px;font-size:14px;background:var(--panel)}
+.frow input:focus,.frow select:focus{outline:0;border-color:var(--accent)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 12px}
+.radios{display:flex;gap:6px;flex-wrap:wrap}
+.radios label{flex:1;text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;border:1.5px solid var(--line2);
+  border-radius:9px;padding:8px 10px;text-align:center;cursor:pointer;color:var(--ink);margin:0;background:var(--panel)}
+.radios input{display:none}
+.radios input:checked+span{color:var(--accent)}
+.radios label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.valmsg{font-size:12.5px;font-weight:600;margin-top:4px;display:none}
+.valmsg.err{display:block;color:var(--err)} .valmsg.warn{display:block;color:var(--warn)}
+/* quick-add overlay (M12) */
+#qaDim .modal{width:430px}
+.pillRow{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
+.pill{
+  display:flex;align-items:center;gap:10px;border:1.5px solid var(--line2);border-radius:11px;padding:10px 13px;
+  font-weight:700;font-size:14px;background:var(--panel);text-align:left;width:100%;
+}
+.pill:hover{border-color:var(--accent);background:var(--accent-soft)}
+.pill .gdot{margin:0}
+.pill small{margin-left:auto;color:var(--sub);font-weight:500;font-size:11.5px}
+.qaTarget{display:flex;align-items:center;gap:10px;background:var(--panel2);border-radius:10px;padding:9px 12px;margin-bottom:13px;font-size:13.5px}
+.qaTarget .avatar{width:36px;height:36px;font-size:13px;margin:0}
+/* onboarding wizard (M1) */
+#wizDim{z-index:120}
+#wizDim .modal{width:600px}
+.wizSteps{display:flex;gap:6px;margin:10px 18px 0}
+.wizSteps i{flex:1;height:4px;border-radius:2px;background:var(--line2)}
+.wizSteps i.on{background:var(--accent)}
+.wizPage{display:none}
+.wizPage.on{display:block}
+.wizHero{text-align:center;padding:8px 6px 2px}
+.wizHero .big{font-size:44px;margin-bottom:8px}
+.wizHero h2{font-size:19px;margin-bottom:7px}
+.wizHero p{color:var(--sub);font-size:13.5px;max-width:430px;margin:0 auto 4px}
+.wizBtns{display:flex;flex-direction:column;gap:9px;max-width:340px;margin:16px auto 4px}
+.wizBtns .sbtn{padding:11px;border-radius:10px;font-size:14px}
+.sevenGrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.reviewBox{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:13px 15px;font-size:13.5px;line-height:1.6}
+.reviewBox b{font-size:15px}
+/* search overlay (M5) */
+#searchDim .modal{width:560px;padding:0}
+#searchDim input.sIn{
+  width:100%;border:0;border-bottom:1px solid var(--line);padding:17px 20px;font-size:16px;outline:0;
+  border-radius:16px 16px 0 0}
+.sres{max-height:380px;overflow:auto;padding:8px}
+.srow{display:flex;gap:11px;align-items:center;padding:9px 12px;border-radius:9px;cursor:pointer}
+.srow:hover,.srow.on{background:var(--panel2)}
+.srow .avatar{width:34px;height:34px;font-size:12px;margin:0}
+.srow b{font-size:14px}
+.srow span{font-size:12px;color:var(--sub);margin-left:auto}
+.snone{padding:18px;text-align:center;color:var(--sub);font-size:13.5px}
+/* prefs drawer (M13) */
+.drawer{position:fixed;top:0;right:-360px;width:352px;max-width:92vw;height:100%;background:var(--panel);z-index:130;
+  box-shadow:var(--shadow-pop);transition:right .22s,visibility .22s;display:flex;flex-direction:column;visibility:hidden}
+.drawer.open{right:0;visibility:visible}
+.drawer .dhead{display:flex;align-items:center;padding:15px 18px;border-bottom:1px solid var(--line)}
+.drawer .dhead h2{font-size:16px;font-weight:800;flex:1}
+.drawer .dbody{flex:1;overflow:auto;padding:6px 18px 20px}
+.psec{border-bottom:1px solid var(--line);padding:14px 0}
+.psec h4{font-size:11px;letter-spacing:.9px;text-transform:uppercase;color:var(--sub);margin-bottom:4px;display:flex;align-items:center}
+.psec h4 button{margin-left:auto;font-size:11px;color:var(--accent);font-weight:700;text-transform:none;letter-spacing:0}
+.psec .pd{font-size:11.5px;color:var(--sub);margin-bottom:10px}
+.prefRow{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:13.5px}
+.prefRow .sp{flex:1}
+.prefRow select{border:1.5px solid var(--line2);border-radius:8px;padding:5px 8px;font-size:13px}
+.sw{width:40px;height:22px;border-radius:99px;background:var(--line2);position:relative;transition:background .15s;flex:0 0 auto}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sw.on{background:var(--accent)} .sw.on::after{left:20px}
+.dim2{position:fixed;inset:0;background:rgba(43,38,32,.30);z-index:125;display:none}
+.dim2.open{display:block}
+/* care dropdown (M14) */
+.drop{position:absolute;top:50px;right:14px;width:300px;background:var(--panel);border:1px solid var(--line);
+  border-radius:12px;box-shadow:var(--shadow-pop);z-index:110;padding:8px;display:none}
+.drop.open{display:block}
+.drop .dItem{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:9px 11px;border-radius:9px;font-size:13.5px;font-weight:600}
+.drop .dItem:hover{background:var(--panel2)}
+.drop .dItem small{display:block;font-weight:500;font-size:11.5px;color:var(--sub)}
+.drop .dSep{height:1px;background:var(--line);margin:6px 4px}
+.drop .dWarn{background:#fdf6ec;border:1px solid #f0dfc0;border-radius:9px;padding:8px 11px;font-size:12px;margin:4px;color:var(--warn);font-weight:600}
+.privChip{display:inline-flex;align-items:center;gap:7px;background:#e3efe3;color:var(--ok);font-size:12px;font-weight:700;
+  border-radius:99px;padding:5px 12px}
+.privChip.off{background:#f7e5e2;color:var(--err)}
+
+/* toast */
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);background:#2b2620;color:#fff;
+  padding:11px 18px;border-radius:11px;font-size:13.5px;z-index:200;opacity:0;transition:all .2s;pointer-events:none;max-width:88vw}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ============ Responsive (375px-safe) ============ */
+#navScrim{position:fixed;inset:0;z-index:90;background:rgba(43,38,32,.3);display:none}
+#navScrim.open{display:block}
+#grampToggle{display:none}
+@media (max-width:1180px){
+  #main{grid-template-columns:200px 1fr}
+  #gramps{position:fixed;top:52px;bottom:0;right:-340px;width:330px;z-index:95;transition:right .2s;box-shadow:var(--shadow-pop);visibility:hidden}
+  #gramps.open{right:0;visibility:visible}
+  #grampToggle{display:inline-flex}
+  .genrow,.couple,.sibsRow{flex-wrap:wrap;gap:20px}
+  .genrow{margin-bottom:44px}
+  .pcard,.ghost{width:150px}
+}
+@media (max-width:760px){
+  .sLbl{display:none}
+  #searchBtn{padding:7px 10px}
+  #main{grid-template-columns:1fr}
+  #nav{position:fixed;top:52px;bottom:0;left:-230px;width:220px;z-index:95;transition:left .2s;box-shadow:var(--shadow-pop);visibility:hidden}
+  #nav.open{left:0;visibility:visible}
+  #hamb{display:inline-flex}
+  #brand small{display:none}
+  .tchip.hidem{display:none}
+  #view{padding:10px}
+  .genrow,.couple,.sibsRow{gap:14px;margin-bottom:34px}
+  .pcard,.ghost{width:140px}
+  .grid2,.grid3,.sevenGrid{grid-template-columns:1fr}
+  #viewbar{padding:8px 10px}
+  .modal{width:100%;max-height:94vh}
+  #toast{bottom:12px}
+}
+@media (max-width:400px){
+  .pcard,.ghost{width:128px}
+  #brand span.t1{font-size:14px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== Top bar ===== -->
+  <header id="topbar">
+    <button id="hamb" title="Menu">☰</button>
+    <div id="brand">
+      <div class="logo">G</div>
+      <div><span class="t1">Gramps</span><small>Modernization Prototype · Phase 3</small></div>
+    </div>
+    <span class="tchip hidem" id="counterChip">👤 <b id="cNum">0 of 0</b>&nbsp;people</span>
+    <span class="tchip hidem" id="treeChip">🌳 <b>Abrams Family Tree</b></span>
+    <button class="tbtn" id="searchBtn" title="Find a person (Ctrl+K)">🔍 <span class="sLbl">Find a person…</span></button>
+    <button class="tbtn" id="grampToggle">▤ Gramplets <span class="n w" id="gBadge">7</span></button>
+    <button class="tbtn" id="careBtn" title="Care essentials (M14)">⚙︎ Care<span class="dot" id="careDot"></span></button>
+    <button class="tbtn" id="prefBtn" title="Tree preferences (M13)">☰ Preferences</button>
+  </header>
+
+  <div id="main">
+
+    <!-- ===== Left navigator ===== -->
+    <nav id="nav">
+      <div class="lbl">Dashboards</div>
+      <button class="nvi" data-v="home"><span class="ic">🏠</span> Home <span class="mini" id="navNs"></span></button>
+      <div class="lbl">Family Tree</div>
+      <button class="nvi" data-v="tree"><span class="ic">👪</span> Relationship <span class="mini" id="navRel"></span></button>
+      <button class="nvi" data-v="pedigree"><span class="ic">🧬</span> Pedigree</button>
+      <button class="nvi" data-v="fan"><span class="ic">📶</span> Fan Chart</button>
+      <button class="nvi" data-v="list"><span class="ic">📋</span> People</button>
+      <div class="lbl">Browse</div>
+      <button class="nvi" data-v="media"><span class="ic">🖼️</span> Media</button>
+      <div class="lbl">Work (M5)</div>
+      <button class="nvi" data-v="work"><span class="ic">✅</span> Worklist <span class="mini" id="navWl"></span></button>
+      <div id="navFoot">Evidence-based prototype implementing M1, M2, M4, M5, M11–M16 from the Phase 3 plan. Rendering preferences change looks — never data.</div>
+    </nav>
+
+    <!-- ===== Center stage ===== -->
+    <div id="stage">
+      <div id="viewbar">
+        <h1 id="vTitle">Relationship</h1>
+        <div class="seg" id="genSeg">
+          <button data-g="2">2 gen</button><button data-g="3" class="on">3 gen</button><button data-g="4">4 gen</button>
+        </div>
+        <span class="vb-sp"></span>
+        <button class="sbtn" id="classicBtn" title="Dual-style migration path (§11.2)">Switch to classic boxes</button>
+      </div>
+      <div id="view"></div>
+    </div>
+
+    <!-- ===== Right gramplet sidebar ===== -->
+    <aside id="gramps">
+      <div class="gtabrow">
+        <button class="gt on" data-gt="pp">Person</button>
+        <button class="gt" data-gt="ns">Next <span class="gtcount" id="nsCount">0</span></button>
+        <button class="gt" data-gt="ck">Check <span class="gtcount" id="ckCount">0</span></button>
+        <button class="gt" data-gt="wl">Work</button>
+      </div>
+      <div id="gtPP" class="gtab"></div>
+      <div id="gtNS" class="gtab" style="display:none"></div>
+      <div id="gtCK" class="gtab" style="display:none"></div>
+      <div id="gtWL" class="gtab" style="display:none"></div>
+    </aside>
+  </div>
+</div>
+
+<!-- ===== Care dropdown (M14) ===== -->
+<div class="drop" id="careDrop">
+  <div class="dWarn" id="backupWarn">⚠ Last backup: 47 days ago</div>
+  <button class="dItem" onclick="doBackup()">💾 Back up tree <small>Recommended — saves a family-tree archive</small></button>
+  <button class="dItem" onclick="openExport()">📤 Export / Share… <small>GEDCOM · family-tree XML</small></button>
+  <div class="dSep"></div>
+  <button class="dItem" onclick="restartWizard()">🧭 Restart onboarding wizard (M1)</button>
+  <button class="dItem" onclick="openPrefs()">☰ Tree preferences (M13)</button>
+</div>
+
+<!-- ===== Search overlay (M5) ===== -->
+<div class="dim" id="searchDim">
+  <div class="modal">
+    <input class="sIn" id="sIn" placeholder="Find a person… (name or years)" autocomplete="off">
+    <div class="sres" id="sRes"></div>
+  </div>
+</div>
+
+<!-- ===== Preferences drawer (M13) ===== -->
+<div class="dim2" id="prefScrim" onclick="closePrefs()"></div>
+<div class="drawer" id="prefDrawer">
+  <div class="dhead"><h2>Tree preferences</h2><button class="x" onclick="closePrefs()" style="font-size:17px;color:var(--sub)">✕</button></div>
+  <div class="dbody">
+    <div class="psec">
+      <h4>Cards <button onclick="restoreSection('cards')">Restore defaults</button></h4>
+      <div class="pd">These options change how the tree looks — they never alter your data.</div>
+      <div class="prefRow">Deceased ribbons <span class="sp"></span><div class="sw on" data-p="ribbons" onclick="togglePref('ribbons',this)"></div></div>
+      <div class="prefRow">Birthday cake icons <span class="sp"></span><div class="sw" data-p="bday" onclick="togglePref('bday',this)"></div></div>
+      <div class="prefRow">Vivid gender colors <span class="sp"></span><div class="sw on" data-p="vivid" onclick="togglePref('vivid',this)"></div></div>
+      <div class="prefRow">Uppercase surnames <span class="sp"></span><div class="sw" data-p="ucase" onclick="togglePref('ucase',this)"></div></div>
+      <div class="prefRow">Add chips on empty slots <span class="sp"></span><div class="sw on" data-p="addChips" onclick="togglePref('addChips',this)"></div></div>
+    </div>
+    <div class="psec">
+      <h4>Layout <button onclick="restoreSection('layout')">Restore defaults</button></h4>
+      <div class="pd">How many generations the tree views render.</div>
+      <div class="prefRow">Generations <span class="sp"></span>
+        <select id="prefGen"><option>2</option><option selected>3</option><option>4</option></select></div>
+      <div class="prefRow">Show cousins <span class="sp"></span><div class="sw" data-p="cousins" onclick="togglePref('cousins',this)"></div></div>
+    </div>
+    <div class="psec">
+      <h4>About this prototype <button onclick="restoreSection('all')">Restore ALL defaults</button></h4>
+      <div class="pd">Implements the Phase 3 UX contract: one action vocabulary (pencil = edit, + = add, camera = media, dashed = unknown); structure changes only through dialogs; every empty state offers a next action.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Export dialog (M14 privacy chip) ===== -->
+<div class="dim" id="exportDim">
+  <div class="modal" style="width:460px">
+    <div class="mhead"><h2>Export family tree</h2><button class="x" onclick="closeOv('exportDim')">✕</button></div>
+    <div class="mbody">
+      <div class="frow"><label>Format</label>
+        <select><option>GEDCOM (.ged) — for other genealogy software</option><option>Gramps family-tree XML (.gramps) — full fidelity</option><option>Web family packet — for Gramps Web</option></select>
+      </div>
+      <div class="frow" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <span class="privChip" id="privChip" onclick="toggleLiving()">🔒 Living people: hidden <b>· default</b></span>
+        <span style="font-size:12px;color:var(--sub)">Privacy is surfaced inside the feature (W‑19 pattern).</span>
+      </div>
+    </div>
+    <div class="mfoot"><span class="note">Living people are protected by Gramps' proxy — exporting without their details.</span>
+      <button class="sbtn" onclick="closeOv('exportDim');toast('Export queued — 1 archive (demo)')">Export</button></div>
+  </div>
+</div>
+
+<!-- ===== Quick-add overlay (M12) ===== -->
+<div class="dim" id="qaDim">
+  <div class="modal">
+    <div class="mhead"><h2>Add a relative</h2><button class="x" onclick="closeOv('qaDim')">✕</button></div>
+    <div class="mbody">
+      <div class="qaTarget" id="qaTarget"></div>
+      <div class="pillRow" id="qaPills"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Add person dialog ===== -->
+<div class="dim" id="addDim">
+  <div class="modal">
+    <div class="mhead"><h2 id="addTitle">Add father</h2><button class="x" onclick="closeOv('addDim')">✕</button></div>
+    <div class="mbody">
+      <div class="grid2">
+        <div class="frow"><label>Given name</label><input type="text" id="afFirst"></div>
+        <div class="frow"><label>Surname</label><input type="text" id="afLast"></div>
+      </div>
+      <div class="frow"><label>Gender</label>
+        <div class="radios">
+          <label><input type="radio" name="ag" value="M"><span>Male</span></label>
+          <label><input type="radio" name="ag" value="F"><span>Female</span></label>
+        </div>
+      </div>
+      <div class="frow"><label>Status</label>
+        <div class="radios">
+          <label><input type="radio" name="ad" value="living" checked><span>Living</span></label>
+          <label><input type="radio" name="ad" value="deceased"><span>Deceased</span></label>
+        </div>
+      </div>
+      <div class="grid3">
+        <div class="frow"><label>Birth year</label><input type="number" id="abY" placeholder="e.g. 1902"></div>
+        <div class="frow"><label>Death year</label><input type="number" id="adY" placeholder="—"></div>
+        <div class="frow"><label>Date precision</label>
+          <select id="aPrec"><option>Exactly</option><option>About</option><option>Before</option><option>After</option><option>Between</option></select>
+        </div>
+      </div>
+      <div class="valmsg" id="addVal"></div>
+    </div>
+    <div class="mfoot"><span class="note">Committed in one transaction — like every Gramps change.</span>
+      <button class="sbtn" onclick="closeOv('addDim')">Cancel</button>
+      <button class="sbtn accent" onclick="saveAdd()">Add person</button></div>
+  </div>
+</div>
+
+<!-- ===== Edit person dialog ===== -->
+<div class="dim" id="editDim">
+  <div class="modal">
+    <div class="mhead"><h2 id="edTitle">Edit person</h2><button class="x" onclick="closeOv('editDim')">✕</button></div>
+    <div class="mbody">
+      <div class="grid2">
+        <div class="frow"><label>Given name</label><input type="text" id="efFirst"></div>
+        <div class="frow"><label>Surname</label><input type="text" id="efLast"></div>
+      </div>
+      <div class="frow"><label>Gender</label>
+        <div class="radios">
+          <label><input type="radio" name="eg" value="M"><span>Male</span></label>
+          <label><input type="radio" name="eg" value="F"><span>Female</span></label>
+        </div>
+      </div>
+      <div class="frow"><label>Status</label>
+        <div class="radios">
+          <label><input type="radio" name="ed" value="living"><span>Living</span></label>
+          <label><input type="radio" name="ed" value="deceased"><span>Deceased</span></label>
+        </div>
+      </div>
+      <div class="grid3">
+        <div class="frow"><label>Birth year</label><input type="number" id="ebY"></div>
+        <div class="frow"><label>Death year</label><input type="number" id="edY"></div>
+        <div class="frow"><label>Precision (birth)</label>
+          <select id="ePrec"><option>Exactly</option><option>About</option><option>Before</option><option>After</option><option>Between</option></select>
+        </div>
+      </div>
+      <div class="valmsg" id="editVal"></div>
+      <div id="edMore" style="display:none;border-top:1px dashed var(--line);padding-top:12px">
+        <div class="frow"><label>Occupation</label><input type="text" id="efOcc" placeholder="e.g. Farmer"></div>
+        <div class="frow"><label>Sources for birth fact</label>
+          <div class="radios">
+            <label><input type="radio" name="es" value="0"><span>None</span></label>
+            <label><input type="radio" name="es" value="1"><span>1</span></label>
+            <label><input type="radio" name="es" value="2"><span>2</span></label>
+            <label><input type="radio" name="es" value="3"><span>3</span></label>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="sbtn" id="edMoreBtn" onclick="toggleMore()">Edit more facts ›</button>
+      <span class="note">Guided entry (M6): inline validation + citation meter.</span>
+      <button class="sbtn accent" onclick="saveEdit()">Save</button></div>
+  </div>
+</div>
+
+<!-- ===== Onboarding wizard (M1) ===== -->
+<div class="dim" id="wizDim">
+  <div class="modal">
+    <div class="wizSteps"><i class="on"></i><i></i><i></i></div>
+    <div class="wizPage on" data-w="1">
+      <div class="wizHero" style="padding-top:16px">
+        <div class="big">🌳</div>
+        <h2>Welcome to Gramps</h2>
+        <p>Gramps can build your first family tree in three short steps.<br>Everything you enter can be undone.</p>
+        <div class="wizBtns">
+          <button class="sbtn accent" onclick="wizGo(2)">Create a new tree</button>
+          <button class="sbtn" onclick="loadSample()">Explore the full sample tree instead</button>
+          <button class="sbtn" onclick="toast('Import flow: GEDCOM / Gramps XML / Family Tree Maker — demo')">Import an existing file…</button>
+        </div>
+        <p style="margin-top:14px;font-size:11.5px">Wireframe W1 of the Phase 2 roadmap — the seven people are committed in a single transaction.</p>
+      </div>
+    </div>
+    <div class="wizPage" data-w="2">
+      <div class="mhead"><h2>Enter your closest family</h2><button class="x" onclick="skipWizard()">✕</button></div>
+      <div class="mbody" style="padding-top:8px">
+        <p style="font-size:13px;color:var(--sub);margin-bottom:12px">Start with seven people. You can add dates, places and sources later in the full editors.</p>
+        <div class="frow"><label>You — given name</label><input type="text" id="wYouF" value="Alex"></div>
+        <div class="frow"><label>You — surname</label><input type="text" id="wYouL" value="Abrams"></div>
+        <div class="sevenGrid">
+          <div class="frow"><label>Father</label><input type="text" id="wFaF" value="Robert"></div>
+          <div class="frow"><label>&nbsp;</label><input type="text" id="wFaL" value="Abrams"></div>
+          <div class="frow"><label>Mother</label><input type="text" id="wMoF" value="Mary"></div>
+          <div class="frow"><label>&nbsp;</label><input type="text" id="wMoL" value="Clark"></div>
+          <div class="frow"><label>Grandfather (paternal)</label><input type="text" id="wGpF" value="Thomas"></div>
+          <div class="frow"><label>&nbsp;</label><input type="text" id="wGpL" value="Abrams"></div>
+          <div class="frow"><label>Grandmother (paternal)</label><input type="text" id="wGmF" value="Elizabeth"></div>
+          <div class="frow"><label>&nbsp;</label><input type="text" id="wGmL" value="Brown"></div>
+          <div class="frow"><label>Grandfather (maternal)</label><input type="text" id="wUgF" value="James"></div>
+          <div class="frow"><label>&nbsp;</label><input type="text" id="wUgL" value="Clark"></div>
+          <div class="frow"><label>Grandmother (maternal)</label><input type="text" id="wVgF" value="Helen"></div>
+          <div class="frow"><label>&nbsp;</label><input type="text" id="wVgL" value="Ward"></div>
+        </div>
+      </div>
+      <div class="mfoot"><button class="sbtn" onclick="wizGo(1)">Back</button><span class="note">Everything can be undone.</span>
+        <button class="sbtn accent" onclick="wizGo(3)">Review</button></div>
+    </div>
+    <div class="wizPage" data-w="3">
+      <div class="mhead"><h2>Review and finish</h2><button class="x" onclick="skipWizard()">✕</button></div>
+      <div class="mbody" style="padding-top:8px">
+        <div class="reviewBox" id="wizReview"></div>
+        <label class="prefRow" style="margin-top:10px">Set as home person <span class="sp"></span>
+          <input type="checkbox" id="wHome" checked style="width:18px;height:18px;accent-color:var(--accent)"></label>
+      </div>
+      <div class="mfoot"><button class="sbtn" onclick="wizGo(2)">Back</button>
+        <button class="sbtn accent" onclick="finishWizard()">Finish</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="navScrim" onclick="toggleNav(false)"></div>
+<script>
+/* ================================================================
+   GRAMPS MODERNIZATION PROTOTYPE — Phase 3 (M1–M16)
+   Single-file, in-memory demo. No network. No persistence.
+   ================================================================ */
+
+/* ---------- M13: preferences (rendering only — never data) ---------- */
+const PREF_DEF = {ribbons:true, bday:false, vivid:true, ucase:false, addChips:true, cousins:false, gen:3};
+let PREF = {...PREF_DEF};
+
+function applyPrefClasses(){
+  document.body.classList.toggle('vivid', !!PREF.vivid);
+  document.body.classList.toggle('ucase', !!PREF.ucase);
+  document.body.classList.toggle('classic', !!STATE.classic);
+}
+function togglePref(key, el){
+  PREF[key] = !PREF[key];
+  if(el) el.classList.toggle('on', !!PREF[key]);
+  applyPrefClasses(); renderAll();
+}
+function restoreSection(sec){
+  if(sec==='cards'||sec==='all'){ Object.assign(PREF, {ribbons:PREF_DEF.ribbons,bday:PREF_DEF.bday,vivid:PREF_DEF.vivid,ucase:PREF_DEF.ucase,addChips:PREF_DEF.addChips}); }
+  if(sec==='layout'||sec==='all'){ Object.assign(PREF, {gen:PREF_DEF.gen,cousins:PREF_DEF.cousins}); }
+  syncPrefsUI(); applyPrefClasses(); renderAll();
+  toast(sec==='all' ? 'All preferences restored to defaults' : 'Section restored to defaults');
+}
+function syncPrefsUI(){
+  document.querySelectorAll('.sw[data-p]').forEach(el=>el.classList.toggle('on', !!PREF[el.dataset.p]));
+  document.getElementById('prefGen').value = String(PREF.gen);
+  document.querySelectorAll('#genSeg button').forEach(b=>b.classList.toggle('on', +b.dataset.g===PREF.gen));
+}
+
+/* ---------- Data model ---------- */
+let DB = null;
+function blankDB(){
+  return { people:{}, fams:{}, hints:[], findings:[], ignored:[], meta:{home:null, lastBackupDays:47, seq:100} };
+}
+function newId(){ return 'P'+(++DB.meta.seq); }
+
+/* Sample tree — designed to reproduce Roadmap wireframe W2 exactly:
+   "CONSISTENCY CHECKER — 7 OPEN ISSUES · Errors (1) Warnings (3) Notices (3)" */
+function sampleDB(){
+  const db = blankDB();
+  const P=(id,first,last,sex,b,d,fa,mo,extra)=>{ db.people[id]={id,first,last,sex,b,d:d===undefined?null:d,fa:fa||null,mo:mo||null,living:d===undefined||d===null,src:(extra&&extra.src)||0,occ:(extra&&extra.occ)||null,media:(extra&&extra.media)||0}; };
+  /* Gen 1 */ P('P1','Henry','Abrams','M',1799,1855,null,null,{src:2,occ:'Farmer'});
+  P('P2','Margaret','Wilson','F',1803,1874,null,null,{src:1});
+  /* Gen 2 — John has the classic verify error: birth after death */
+  P('P3','John','Abrams','M',1832,1801,'P1','P2',{src:1,occ:'Blacksmith'});
+  P('P4','Sarah','Johnson','F',1832,1901,null,null,{src:2});          /* parents unknown → ghost slots */
+  /* Gen 3 */ P('P5','Thomas','Abrams','M',1858,1923,'P3','P4',{src:3,occ:'Carpenter'});
+  P('P6','Elizabeth','Brown','F',1860,1930,null,null,{src:1});        /* parents unknown → growth suggestion */
+  /* Gen 4 */ P('P7','Robert','Abrams','M',1885,1950,'P5','P6',{src:2,occ:'Printer'});
+  P('P8','Mary','Clark','F',1887,null,null,null,{src:0});             /* missing death year → notice */
+  /* Gen 5 */ P('P9','David','Abrams','M',1912,1988,'P7','P8',{src:2,occ:'Engineer'});
+  P('P10','Alice','Wright','F',1914,1996,null,null,{src:1});
+  /* Gen 6 */ P('P11','Thomas','Abrams','M',1940,null,'P9','P10',{src:0});  /* unsourced → warning */
+  P('P12','Emma','Abrams','F',1943,null,'P9','P10',{src:1});
+  /* Unattached person → notice */
+  P('P13','Emma','Brown','F',1875,1958,null,null,{src:0});
+  const F=(id,h,w,ch)=>{ db.fams[id]={id,h,w,ch:ch||[]}; };
+  F('F1','P1','P2',['P3']);
+  F('F2','P3','P4',['P5']);
+  F('F3','P5','P6',['P7']);
+  F('F4','P7','P8',['P9']);
+  F('F5','P9','P10',['P11','P12']);
+  db.meta.home='P9'; db.meta.treeName='Abrams Family Tree';
+  /* Checker findings — severity tiers per M2 / wireframe W2 */
+  const Fd=(id,sev,text,pid,rule)=>db.findings.push({id,sev,text,pid,rule});
+  Fd('C1','E','Birth after death — John Abrams (1832 › 1801)','P3','rule/birth-after-death');
+  Fd('C2','W','No sources recorded — Thomas Abrams Jr','P11','rule/missing-sources');
+  Fd('C3','W','Marriage before birth — Henry Abrams married 1797, born 1799','P1','rule/marriage-date');
+  Fd('C4','W','Missing death date — Mary Clark','P8','rule/missing-death');
+  Fd('C5','N','Missing birth place — Elizabeth Brown','P6','rule/missing-place');
+  Fd('C6','N','Unattached person — Emma Brown','P13','rule/unattached');
+  Fd('C7','N','Parents not entered — Mary Clark','P8','rule/missing-parents');
+  /* Hints (M7 concept: local providers) */
+  db.hints.push(
+    {id:'H1',kind:'record',title:'Possible record match',detail:'“Alex Abrams” — 1950 U.S. Census, Springfield',pid:'P9'},
+    {id:'H2',kind:'dup',title:'Possible duplicate',detail:'Robert Abrams (P7) / Robert Abrahams — 96% name match',pid:'P7'}
+  );
+  return db;
+}
+
+/* ---------- State ---------- */
+let STATE = {view:'tree', mode:'family', sel:null, classic:false, wiz:{step:1}, sortKey:'last', sortDir:1, listFilter:'all', ckTab:'E'};
+
+/* ---------- Helpers ---------- */
+const P = id => DB.people[id];
+const ids = () => Object.keys(DB.people);
+function full(p){ return p ? (p.first+' '+p.last).trim() : 'Unknown'; }
+function lifespan(p){ if(!p) return ''; const b=p.b||'?'; const d=p.living?'':(p.d||'?'); return p.living?`b. ${b}`:`${b}–${d}`; }
+function initials(p){ return ((p.first||'?')[0]||'?')+((p.last||'?')[0]||''); }
+function spouseOf(pid){
+  for(const f of Object.values(DB.fams)){
+    if(f.h===pid && f.w) return f.w;
+    if(f.w===pid && f.h) return f.h;
+  } return null;
+}
+function famWith(pid){ return Object.values(DB.fams).find(f=>f.h===pid||f.w===pid)||null; }
+function childrenOf(pid){
+  const out=[]; for(const f of Object.values(DB.fams)){ if(f.h===pid||f.w===pid) (f.ch||[]).forEach(c=>out.push(c)); } return out;
+}
+function parentsOf(pid){ const p=P(pid); return p?(p.fa||p.mo?[p.fa,p.mo].filter(Boolean):[]):[]; }
+function openFindings(){ return DB.findings.filter(f=>!DB.ignored.includes(f.id)); }
+function findingsFor(pid){ return openFindings().filter(f=>f.pid===pid); }
+function srcLevel(p){ return Math.min(3, p.src||0); }
+
+function toast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2600);
+}
+function closeOv(id){ document.getElementById(id).classList.remove('open'); }
+function openOv(id){ document.getElementById(id).classList.add('open'); }
+
+/* ---------- M15: Next-steps engine (local, passive, capped) ---------- */
+function computeSuggestions(){
+  const out=[];
+  const home=DB.meta.home;
+  /* Care */
+  if(DB.meta.lastBackupDays>30) out.push({cat:'c', key:'backup', icon:'💾', tx:'Back up your tree', sub:`Last backup: ${DB.meta.lastBackupDays} days ago`, act:'doBackup'});
+  /* Quality: errors first, then warnings */
+  const of=openFindings();
+  of.filter(f=>f.sev==='E').slice(0,1).forEach(f=>out.push({cat:'q', key:'ck-'+f.id, icon:'⚠️', tx:f.text, sub:'Open the consistency checker', act:`focusFinding('${f.id}')`}));
+  of.filter(f=>f.sev==='W').slice(0,1).forEach(f=>out.push({cat:'q', key:'ck-'+f.id, icon:'⚠️', tx:f.text, sub:'Open the consistency checker', act:`focusFinding('${f.id}')`}));
+  /* Growth: missing parents of people in the home person's tree */
+  const targets=[home];
+  parentsOf(home).forEach(x=>targets.push(x));
+  const sp=spouseOf(home); if(sp) targets.push(sp);
+  let growth=0;
+  targets.forEach(pid=>{
+    if(growth>=2) return;
+    const p=P(pid); if(!p) return;
+    if(!p.fa && !p.mo){ out.push({cat:'g', key:'g-par-'+pid, icon:'🌱', tx:`Add parents for ${full(p)}`, sub:'Both parent slots are empty', act:`openAdd('${pid}','father')`}); growth++; }
+    else if(!p.fa){ out.push({cat:'g', key:'g-fa-'+pid, icon:'🌱', tx:`Add a father for ${full(p)}`, sub:'Mother is recorded', act:`openAdd('${pid}','father')`}); growth++; }
+    else if(!p.mo){ out.push({cat:'g', key:'g-mo-'+pid, icon:'🌱', tx:`Add a mother for ${full(p)}`, sub:'Father is recorded', act:`openAdd('${pid}','mother')`}); growth++; }
+  });
+  if(!spouseOf(home)) out.push({cat:'g', key:'g-sp', icon:'🌱', tx:`Add a spouse for ${full(P(home))}`, sub:'Grow your tree from the home person', act:`openAdd('${home}','spouse')`});
+  /* Research */
+  DB.hints.slice(0,1).forEach(h=>out.push({cat:'r', key:'h-'+h.id, icon:'🔍', tx:h.title, sub:h.detail, act:`reviewHint('${h.id}')`}));
+  /* Unfinished profile */
+  const unsourced=ids().map(P).find(p=>!p.src && p.id!==home);
+  if(unsourced) out.push({cat:'q', key:'w-'+unsourced.id, icon:'📝', tx:`Profile needs sources: ${full(unsourced)}`, sub:'Unfinished profile in your worklist', act:`gotoWork()`});
+  return out.slice(0,6);
+}
+
+/* ---------- M5: worklist (findings + unfinished profiles) ---------- */
+function worklist(){
+  const rows=[];
+  openFindings().forEach(f=>rows.push({k:'q', icon:'⚠', tx:f.text, sub:'Consistency checker', act:`focusFinding('${f.id}')`}));
+  DB.hints.forEach(h=>rows.push({k:'r', icon:'🔍', tx:h.title, sub:h.detail, act:`reviewHint('${h.id}')`}));
+  ids().map(P).filter(p=>!p.src).forEach(p=>rows.push({k:'u', icon:'○', tx:`Add sources — ${full(p)}`, sub:'Unfinished profile', act:`select('${p.id}')`}));
+  return rows;
+}
+</script>
+<script>
+/* ================================================================
+   RENDERERS — card grammar (M11), views, gramplets
+   ================================================================ */
+
+/* ---------- Card grammar (M11): one vocabulary everywhere ---------- */
+function personCard(pid, opts){
+  opts=opts||{};
+  const p=P(pid); if(!p) return '';
+  const flags=findingsFor(pid).length;
+  const dec=!p.living;
+  const sel=STATE.sel===pid?' sel':'';
+  const sm=srcLevel(p);
+  return `<div class="pcard ${p.sex==='F'?'female':p.sex==='M'?'male':''}${sel}" data-pid="${pid}" onclick="cardClick('${pid}')" tabindex="0">
+    ${dec&&PREF.ribbons?'<span class="ribbon">Deceased</span>':''}
+    ${PREF.bday&&p.living?'<span class="bday">🎂</span>':''}
+    ${flags?`<span class="flagdot">${flags}</span>`:''}
+    <div class="cardActs">
+      <button title="Edit (opens dialog)" onclick="event.stopPropagation();openEdit('${pid}')">✏️</button>
+      <button class="add" title="Add relative" onclick="event.stopPropagation();openQuickAdd('${pid}')">＋</button>
+    </div>
+    <div class="avatar">${initials(p)}<span class="cam" title="Attach photo" onclick="event.stopPropagation();toast('Media attach: drag & drop or choose file (demo)')">📷</span></div>
+    <div class="pname"><span class="fn">${esc(p.first)}</span> <span class="ln">${esc(p.last)}</span></div>
+    <div class="pdates">${lifespan(p)}${opts.rel?` · ${opts.rel}`:''}</div>
+    <div class="srcmeter" title="Sources: ${p.src||0}">${[0,1,2].map(i=>`<i class="${i<sm?'f':''}"></i>`).join('')}</div>
+  </div>`;
+}
+function ghostCard(label, sub, onclick){
+  if(!PREF.addChips) return `<div class="ghost g2" style="cursor:default;opacity:.55"><div class="gph">?</div><div class="glabel">${esc(label)}</div><div class="gsub">${esc(sub)}</div></div>`;
+  return `<div class="ghost g2" onclick="${onclick}"><div class="gph">＋</div><div class="glabel">${esc(label)}</div><div class="gsub">${esc(sub)}</div><span class="gadd">Add</span></div>`;
+}
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function cardClick(pid){
+  select(pid);
+  const g=document.querySelector(`#view .pcard[data-pid="${pid}"]`);
+  if(g) g.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function select(pid){
+  STATE.sel=pid;
+  const p=P(pid);
+  if(p && !STATE.recent.includes(pid)){ STATE.recent.unshift(pid); STATE.recent=STATE.recent.slice(0,8); }
+  renderGramplets(); renderView();
+}
+
+/* ---------- Ancestor math ---------- */
+function ancAt(depth, pos){ /* pos 0 = father-line … bit1 = mother */
+  let pid=DB.meta.home;
+  for(let d=depth; d>=1; d--){
+    const bit=(pos>>(d-1))&1;
+    const p=P(pid); if(!p) return null;
+    pid=bit?p.mo:p.fa;
+  }
+  return pid&&P(pid)?pid:null;
+}
+function relName(depth, pos){
+  const side=(pos>>(depth-1))&1?'Maternal':'Paternal';
+  const role=(pos&1)?'mother':'father';
+  if(depth===1) return role==='mother'?'Mother':'Father';
+  if(depth===2) return `${side} grand${role}`;
+  if(depth===3) return `${side} great-grand${role}`;
+  return `${side} 2×great-grand${role}`;
+}
+function genRows(){
+  const rows=[];
+  for(let d=PREF.gen; d>=1; d--){
+    const units=[]; const n=Math.pow(2,d-1);
+    for(let u=0; u<n; u++){
+      const a=ancAt(d,2*u), b=ancAt(d,2*u+1);
+      /* fill unknown spouse from the known partner's family */
+      const aS=a&&spouseOf(a), bS=b&&spouseOf(b);
+      const A=a||(bS||null), B=b||(aS||null);
+      units.push({d,u,A,B,childPos:u});
+    }
+    rows.push({d,units});
+  }
+  return rows;
+}
+
+/* ---------- Relationship view ---------- */
+function renderTree(){
+  const home=DB.meta.home, hp=P(home);
+  if(!hp){ document.getElementById('view').innerHTML='<div style="padding:40px;text-align:center;color:var(--sub)">No home person set. Use Care → Restart onboarding.</div>'; return; }
+  const rows=genRows();
+  const banner=STATE.justOnboarded?`<div class="hintbar"><b>Next suggestion:</b> add a spouse, or import an existing GEDCOM file
+    <button class="sbtn accent" onclick="openQuickAdd('${home}')">Add relative</button>
+    <button class="sbtn" onclick="toast('Import flow: GEDCOM / Gramps XML (demo)')">Import…</button>
+    <button class="sbtn" onclick="STATE.justOnboarded=false;renderView()">Dismiss</button></div>`:'';
+  let html=banner+'<div id="treeWrap"><svg id="connectors"></svg>';
+  rows.forEach(r=>{
+    html+='<div class="genrow">';
+    r.units.forEach(u=>{
+      const knownA=u.A&&P(u.A), knownB=u.B&&P(u.B);
+      const childPid=u.d>1?ancAt(u.d-1,u.u):DB.meta.home;
+      html+=`<div class="unit"${(!knownA&&!knownB&&childPid)?` data-child="${childPid}"`:''}><div class="couple">`;
+      if(knownA) html+=personCard(u.A); else html+=ghostCard('Unknown', relName(u.d,2*u.u), `openGhost(${u.d},${2*u.u})`);
+      if(knownB) html+=personCard(u.B); else html+=ghostCard('Unknown', relName(u.d,2*u.u+1), `openGhost(${u.d},${2*u.u+1})`);
+      if(knownA&&knownB) html+='<span class="marriageGlyph"><i class="ring"></i><i class="ring"></i></span>';
+      html+='</div></div>';
+    });
+    html+='</div>';
+  });
+  /* home couple */
+  const sp=spouseOf(home);
+  html+='<div class="genrow"><div class="unit"><div class="couple">';
+  html+=personCard(home,{rel:'Home person'});
+  if(sp) html+=personCard(sp);
+  else if(PREF.addChips) html+=ghostCard('Unknown','Spouse of '+hp.first,`openAdd('${home}','spouse')`);
+  if(sp) html+='<span class="marriageGlyph"><i class="ring"></i><i class="ring"></i></span>';
+  html+='</div></div></div>';
+  /* children row */
+  const ch=childrenOf(home);
+  html+='<div class="genrow"><div class="sibsRow">';
+  ch.forEach(c=>html+=personCard(c,{rel: P(c)&&P(c).sex==='F'?'Daughter':'Son'}));
+  if(PREF.addChips) html+=ghostCard('Unknown','Child of '+hp.first+' & '+(sp?P(sp).first:'spouse'),`openAdd('${home}','child')`);
+  html+='</div></div>';
+  html+='</div>';
+  document.getElementById('view').innerHTML=html;
+  requestAnimationFrame(()=>{
+    drawConnectors();
+    const v=document.getElementById('view'), w=document.getElementById('treeWrap');
+    if(v&&w) v.scrollLeft=Math.max(0,(w.scrollWidth-v.clientWidth)/2);
+  });
+}
+function drawConnectors(){
+  const wrap=document.getElementById('treeWrap'), svg=document.getElementById('connectors');
+  if(!wrap||!svg) return;
+  const wr=wrap.getBoundingClientRect();
+  const W=Math.max(wrap.scrollWidth,wrap.clientWidth), H=Math.max(wrap.scrollHeight,wrap.clientHeight);
+  svg.setAttribute('width',W); svg.setAttribute('height',H);
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.style.width=W+'px'; svg.style.height=H+'px';
+  let paths='';
+  const rows=[...wrap.querySelectorAll(':scope > .genrow')];
+  const ctr=el=>{const r=el.getBoundingClientRect();return{x:r.left-wr.left+r.width/2,y:r.top-wr.top,b:r.bottom-wr.top};};
+  /* rows[i-1] holds the parents of rows[i] */
+  for(let i=1;i<rows.length;i++){
+    const parentCards=[...rows[i-1].querySelectorAll('.pcard')];
+    const ghostUnits=[...rows[i-1].querySelectorAll('.unit[data-child]')];
+    const childCards=[...rows[i].querySelectorAll('.pcard')];
+    childCards.forEach(cc=>{
+      const pid=cc.dataset.pid; if(!pid) return;
+      const p=P(pid); const parents=[p.fa,p.mo].filter(Boolean);
+      let anchors=parentCards.filter(pc=>parents.includes(pc.dataset.pid));
+      if(!anchors.length){
+        const gu=ghostUnits.find(g=>g.dataset.child===pid);
+        if(gu) anchors=[gu];
+      }
+      if(!anchors.length) return;
+      const c=ctr(cc);
+      const xs=anchors.map(a=>ctr(a).x);
+      const px=xs.reduce((s,x)=>s+x,0)/xs.length;
+      const py=Math.max(...anchors.map(a=>ctr(a).b));
+      const mid=(py+c.y)/2;
+      paths+=`<path d="M ${px} ${py} V ${mid} H ${c.x} V ${c.y}" fill="none" stroke="var(--line2)" stroke-width="2"/>`;
+    });
+  }
+  svg.innerHTML=paths;
+}
+function openGhost(d,pos){
+  const childPos=Math.floor(pos/2);
+  const childD=d-1;
+  let childPid=childD===0?DB.meta.home:ancAt(childD,childPos);
+  if(!childPid){ toast('Add the parents of this person first'); return; }
+  openAdd(childPid, (pos&1)?'mother':'father');
+}
+
+/* ---------- Pedigree view (M16) ---------- */
+function renderPedigree(){
+  const home=DB.meta.home;
+  if(!home){ document.getElementById('view').innerHTML=''; return; }
+  const glbl=d=>d===1?'parents':d===2?'grandparents':d===3?'great-grandparents':'2×great-grandparents';
+  let html='<div style="display:flex;flex-direction:column;gap:26px;align-items:stretch;width:max-content;margin:0 auto">';
+  for(let d=PREF.gen; d>=1; d--){
+    html+=`<div class="pedGenLbl">Generation ${PREF.gen-d+1} — ${glbl(d)}</div>`;
+    html+='<div class="genrow" style="margin-bottom:0">';
+    const n=Math.pow(2,d);
+    for(let i=0;i<n;i++){
+      const pid=ancAt(d,i);
+      if(pid) html+=personCard(pid,{rel:relName(d,i)});
+      else html+=ghostCard('Unknown',relName(d,i),`openGhost(${d},${i})`);
+    }
+    html+='</div>';
+  }
+  html+='<div class="pedGenLbl">Home person</div><div class="genrow" style="margin-bottom:0">'+personCard(home,{rel:'Home person'})+'</div>';
+  html+='</div>';
+  document.getElementById('view').innerHTML=html;
+  requestAnimationFrame(()=>{
+    const v=document.getElementById('view'), c=v.firstElementChild;
+    if(v&&c) v.scrollLeft=Math.max(0,(c.scrollWidth-v.clientWidth)/2);
+  });
+}
+</script>
+<script>
+/* ---------- Fan chart view (M16) ---------- */
+function fanPath(cx,cy,r0,r1,a0,a1){
+  const p=(r,a)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)];
+  const [x0,y0]=p(r1,a0),[x1,y1]=p(r1,a1),[x2,y2]=p(r0,a1),[x3,y3]=p(r0,a0);
+  const laf=(a1-a0)>Math.PI?1:0;
+  return `M ${x0} ${y0} A ${r1} ${r1} 0 ${laf} 1 ${x1} ${y1} L ${x2} ${y2} A ${r0} ${r0} 0 ${laf} 0 ${x3} ${y3} Z`;
+}
+function renderFan(){
+  const home=DB.meta.home;
+  if(!home){ document.getElementById('view').innerHTML=''; return; }
+  const hp=P(home);
+  const R=[56,116,176,236,296]; /* radii per ring */
+  const size=(R[Math.min(PREF.gen,4)]+40)*2, cx=size/2, cy=size/2;
+  const gcol=s=>s==='F'?'var(--female)':s==='M'?'var(--male)':'var(--unk)';
+  const gsoft=s=>s==='F'?'var(--female-soft)':s==='M'?'var(--male-soft)':'var(--unk-soft)';
+  let svg=`<div id="fanBox"><svg id="fanSvg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">`;
+  /* rings from outer to inner so inner wedges stay clickable */
+  for(let d=Math.min(PREF.gen,4); d>=1; d--){
+    const n=Math.pow(2,d);
+    for(let i=0;i<n;i++){
+      const a0=-Math.PI/2 + (i*2*Math.PI/n), a1=a0+2*Math.PI/n;
+      const pid=ancAt(d,i);
+      if(pid){
+        const p=P(pid);
+        const fill=!PREF.vivid?'#ece7dd':(p.living?gsoft(p.sex):gcol(p.sex));
+        svg+=`<g class="fanW" onclick="cardClick('${pid}')"><path d="${fanPath(cx,cy,R[d-1],R[d],a0+.012,a1-.012)}" fill="${fill}" stroke="var(--panel)" stroke-width="1.5"/>`;
+        const mid=(a0+a1)/2, rm=(R[d-1]+R[d])/2;
+        const tx=cx+rm*Math.cos(mid), ty=cy+rm*Math.sin(mid);
+        svg+=`<text class="fanLbl" x="${tx}" y="${ty-3}" text-anchor="middle">${esc(p.first)} ${esc((p.last||'')[0]||'')}.</text>`;
+        svg+=`<text class="fanLbl sm" x="${tx}" y="${ty+9}" text-anchor="middle">${p.b}–${p.living?'':(p.d||'?')}</text></g>`;
+      } else {
+        const childPos=Math.floor(i/2), childD=d-1;
+        let childPid=childD===0?home:ancAt(childD,childPos);
+        const oc=childPid?`openAdd('${childPid}','${(i&1)?'mother':'father'}')`:`toast('Add the parents of this person first')`;
+        svg+=`<g class="fanGhost" onclick="${oc}"><path d="${fanPath(cx,cy,R[d-1],R[d],a0+.012,a1-.012)}" fill="var(--unk-soft)" stroke="var(--line2)" stroke-width="1.5"/>`;
+        const mid=(a0+a1)/2, rm=(R[d-1]+R[d])/2;
+        const tx=cx+rm*Math.cos(mid), ty=cy+rm*Math.sin(mid);
+        svg+=`<text class="fanLbl sm" x="${tx}" y="${ty}" text-anchor="middle" fill="var(--sub)">＋ add</text></g>`;
+      }
+    }
+  }
+  /* center home */
+  svg+=`<g class="fanW" onclick="cardClick('${home}')"><circle cx="${cx}" cy="${cy}" r="${R[0]-6}" fill="${!PREF.vivid?'#ece7dd':(hp.sex==='F'?'var(--female)':'var(--male)')}" stroke="var(--panel)" stroke-width="3"/>`;
+  svg+=`<text class="fanLbl" x="${cx}" y="${cy-4}" text-anchor="middle" fill="#fff">${esc(hp.first)}</text>`;
+  svg+=`<text class="fanLbl sm" x="${cx}" y="${cy+10}" text-anchor="middle" fill="#fff">${esc(hp.last)} · home</text></g></svg></div>`;
+  svg+=`<div style="text-align:center;color:var(--sub);font-size:12px;margin-top:8px">Tap a wedge to open the person · dashed wedges add missing ancestors · generations: ${PREF.gen}</div>`;
+  document.getElementById('view').innerHTML=svg;
+}
+
+/* ---------- List view (M5 + M9 presets) ---------- */
+function relToHome(pid){
+  const home=DB.meta.home; if(pid===home) return 'Home person';
+  const seen=new Set([[home,'']]);
+  const q=[[home,'']];
+  while(q.length){
+    const [cur,rel]=q.shift();
+    if(seen.has(cur)&&rel!=='') continue; seen.add(cur);
+    const p=P(cur);
+    for(const c of childrenOf(cur)) if(c===pid) return rel? rel+' → '+(P(c).sex==='F'?'grandchild':'grandson'): (P(c).sex==='F'?'Daughter':'Son');
+    const sp=spouseOf(cur);
+    if(sp&&!rel) q.push([sp,'Spouse of '+full(p)]);
+    const pr=parentsOf(cur);
+    if(!rel){ for(const x of pr) if(x===pid) return P(x).sex==='F'?'Mother':'Father'; q.push([pr[0]||pr[1],'Child of '+full(p)]); }
+    else { for(const x of pr) q.push([x,rel]); }
+  }
+  return '—';
+}
+function renderList(){
+  const of=openFindings();
+  const filters=[['all','All'],['living','Living'],['dec','Deceased'],['unsourced','Unsourced'],['hints','With hints']];
+  const counts={all:ids().length, living:ids().filter(i=>P(i).living).length, dec:ids().filter(i=>!P(i).living).length,
+    unsourced:ids().filter(i=>!P(i).src).length, hints:DB.hints.length};
+  let html='<div class="chips">'+filters.map(([k,l])=>`<button class="chip ${STATE.listFilter===k?'on':''}" onclick="setFilter('${k}')">${l} · ${counts[k]}</button>`).join('')+'</div>';
+  let rows=ids().map(P);
+  if(STATE.listFilter==='living') rows=rows.filter(p=>p.living);
+  if(STATE.listFilter==='dec') rows=rows.filter(p=>!p.living);
+  if(STATE.listFilter==='unsourced') rows=rows.filter(p=>!p.src);
+  if(STATE.listFilter==='hints') rows=DB.hints.map(h=>P(h.pid)).filter(Boolean);
+  const k=STATE.sortKey, dir=STATE.sortDir;
+  rows.sort((a,b)=>{ const va=k==='name'?full(a).split(' ').slice(-1)[0]:a[k]||0, vb=k==='name'?full(b).split(' ').slice(-1)[0]:b[k]||0;
+    return (va>vb?1:va<vb?-1:0)*dir; });
+  html+=`<div class="tblwrap"><table class="people"><thead><tr>
+    <th onclick="sortBy('name')">Person</th><th onclick="sortBy('b')">Birth</th><th onclick="sortBy('d')">Death</th>
+    <th>Sources</th><th>Relation to home</th><th>Discoveries</th></tr></thead><tbody>`;
+  rows.forEach(p=>{
+    const h=DB.hints.find(x=>x.pid===p.id);
+    html+=`<tr class="${STATE.sel===p.id?'sel':''}" onclick="select('${p.id}');goto('tree')">
+      <td><span class="gdot ${p.sex==='F'?'f':p.sex==='M'?'m':'u'}"></span><b>${esc(full(p))}</b>${!p.living?' <span class="badge dec">DEC</span>':''}</td>
+      <td>${p.b||'—'}</td><td>${p.living?'—':(p.d||'?')}</td>
+      <td><span class="srcmeter" style="display:inline-flex;vertical-align:middle">${[0,1,2].map(i=>`<i class="${i<srcLevel(p)?'f':''}"></i>`).join('')}</span> ${p.src||0}</td>
+      <td style="color:var(--sub)">${relToHome(p.id)}</td>
+      <td>${h?`<span class="hintpill ${h.kind==='rec'?'rec':'dup'}">${h.kind==='rec'?'Record match':'Duplicate'}</span>`:'<span class="hintpill none">—</span>'}</td>
+    </tr>`;
+  });
+  html+='</tbody></table></div><div style="font-size:12px;color:var(--sub);margin-top:8px">Filter presets & saved layouts (M9) · Discoveries column mirrors MyHeritage\'s list view (S‑A4) · click a row to open the person.</div>';
+  document.getElementById('view').innerHTML=html;
+}
+function setFilter(f){ STATE.listFilter=f; renderView(); }
+function sortBy(k){ if(STATE.sortKey===k) STATE.sortDir*=-1; else {STATE.sortKey=k;STATE.sortDir=1;} renderView(); }
+
+/* ---------- Dashboard (M4+M15) ---------- */
+function renderHome(){
+  const sug=computeSuggestions();
+  const ppl=ids().length, fams=Object.keys(DB.fams).length;
+  const srcs=ids().reduce((s,i)=>s+(P(i).src||0),0);
+  const media=ids().reduce((s,i)=>s+(P(i).media||0),0);
+  const of=openFindings();
+  const cnt={E:of.filter(f=>f.sev==='E').length,W:of.filter(f=>f.sev==='W').length,N:of.filter(f=>f.sev==='N').length};
+  let html=`<div class="dash">
+    <div class="statrow">
+      <div class="stat"><b>${ppl}</b><span>People</span></div>
+      <div class="stat"><b>${fams}</b><span>Families</span></div>
+      <div class="stat"><b>${srcs}</b><span>Sources cited</span></div>
+      <div class="stat"><b>${media}</b><span>Media items</span></div>
+      <div class="stat" style="cursor:pointer" onclick="gotoWork()"><b>${of.length}</b><span>Open issues · worklist</span></div>
+    </div>
+    <div class="card">
+      <h3>Next steps <span class="cnt" style="color:var(--accent)">${sug.length}</span><span class="sp" style="flex:1"></span>
+        <button class="sbtn" style="font-size:11px" onclick="toast('M15: suggestions are computed locally from growth, quality, research and care state — never pushed')">How this works</button></h3>
+      <div class="nextGrid">${sug.map(s=>`
+        <div class="nitem ${s.cat}"><div class="ic">${s.icon}</div>
+          <div class="tx"><b>${esc(s.tx)}</b><span>${esc(s.sub)}</span></div>
+          <button class="sbtn accent" onclick="${s.act}">Go</button></div>`).join('')}</div>
+    </div>
+    <div class="card">
+      <h3>Recently viewed</h3>
+      <div class="miniRow">${(STATE.recent.length?STATE.recent:ids().slice(0,6)).map(pid=>miniCard(pid)).join('')}</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px" class="homeCols">
+      <div class="card">
+        <h3>Consistency (M2)</h3>
+        <div style="display:flex;gap:14px;align-items:center;margin-bottom:10px">
+          <span class="hintpill" style="background:#f7e5e2;color:var(--err)">Errors · ${cnt.E}</span>
+          <span class="hintpill" style="background:#fdf3e0;color:var(--warn)">Warnings · ${cnt.W}</span>
+          <span class="hintpill" style="background:#eef0e4;color:var(--note)">Notices · ${cnt.N}</span>
+        </div>
+        <button class="sbtn" onclick="showGramplet('ck')">Open the consistency checker</button>
+      </div>
+      <div class="card">
+        <h3>Care essentials (M14)</h3>
+        <div style="font-size:13.5px;margin-bottom:10px">Last backup: <b id="homeBackup">${DB.meta.lastBackupDays===0?'today':DB.meta.lastBackupDays+' days ago'}</b>
+          ${DB.meta.lastBackupDays>30?'<span class="badge" style="background:#fdf3e0;color:var(--warn)">RECOMMENDED</span>':'<span class="badge liv">OK</span>'}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="sbtn accent" onclick="doBackup()">Back up now</button>
+          <button class="sbtn" onclick="openExport()">Export / Share…</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+  document.getElementById('view').innerHTML=html;
+}
+function miniCard(pid){
+  const p=P(pid); if(!p) return '';
+  return `<div class="miniCard" onclick="select('${pid}');goto('tree')">
+    <div class="avatar" style="background:${!PREF.vivid?'#8b9198':(p.sex==='F'?'var(--female)':p.sex==='M'?'var(--male)':'var(--unk)')}">${initials(p)}</div>
+    <b>${esc(p.first)}<br>${esc(p.last)}</b><span>${lifespan(p)}</span></div>`;
+}
+
+/* ---------- Media & Worklist views ---------- */
+function renderMedia(){
+  const ppl=ids().filter(p=>P(p).media>0);
+  let html=`<div class="dash"><div class="card">
+    <h3>Media (M12 drag-drop concept)</h3>
+    <div style="border:2px dashed var(--line2);border-radius:12px;padding:34px;text-align:center;color:var(--sub);cursor:pointer"
+      onclick="toast('Drop photos, documents or audio here — files attach to the selected person (demo)')">
+      <div style="font-size:34px;margin-bottom:8px">🖼️</div><b>Drag & drop media here</b><br><span style="font-size:12.5px">or click to choose files — photos, videos, documents, audio</span></div>
+    <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
+      ${ids().slice(0,10).map(i=>`<div class="miniCard" onclick="select('${i}');goto('tree')"><div class="avatar" style="background:linear-gradient(135deg,#e8dfd2,#d8ccba);color:#a2947d">${P(i).media?'📷':'—'}</div><b>${esc(P(i).first)}</b><span>${P(i).media||0} items</span></div>`).join('')}
+    </div></div></div>`;
+  document.getElementById('view').innerHTML=html;
+}
+function renderWork(){
+  const rows=worklist();
+  let html=`<div class="dash"><div class="card"><h3>Worklist — ${rows.length} open items</h3>`;
+  html+=rows.map(r=>`<div class="wlRow" onclick="${r.act}"><div class="k ${r.k}">${r.icon}</div><div class="tx">${esc(r.tx)}<span>${esc(r.sub)}</span></div>
+    <span style="color:var(--accent);font-weight:700">›</span></div>`).join('');
+  html+='</div></div>';
+  document.getElementById('view').innerHTML=html;
+}
+function gotoWork(){ STATE.view='work'; renderAll(); }
+
+/* ---------- Gramplet sidebar ---------- */
+function showGramplet(t){
+  document.querySelectorAll('.gt').forEach(b=>b.classList.toggle('on',b.dataset.gt===t));
+  ['pp','ns','ck','wl'].forEach(x=>document.getElementById('gt'+x.toUpperCase()).style.display = x===t?'':'none');
+}
+function renderGramplets(){
+  /* person panel (M4) */
+  const pid=STATE.sel||DB.meta.home;
+  const p=P(pid);
+  const el=document.getElementById('gtPP');
+  if(!p){ el.innerHTML='<div class="gcard">Select a person to see their dashboard.</div>'; }
+  else{
+    const flags=findingsFor(pid);
+    const fa=p.fa&&P(p.fa), mo=p.mo&&P(p.mo), sp=spouseOf(pid), ch=childrenOf(pid);
+    const facts=[['Birth', p.b?(p.b+' · '+(p.prec||'Exactly')):'not entered', srcLevel(p)],
+                 ['Death', p.living?'living':(p.d?p.d+' · Exactly':'not entered'), p.living?0:srcLevel(p)],
+                 ['Occupation', p.occ||'not entered', p.occ?2:0]];
+    el.innerHTML=`<div class="gcard" id="pp">
+      <div class="ppTop">
+        <div class="avatar" style="background:${!PREF.vivid?'#8b9198':(p.sex==='F'?'var(--female)':p.sex==='M'?'var(--male)':'var(--unk)')}">${initials(p)}</div>
+        <div><div class="ppName">${esc(full(p))}</div>
+        <div class="ppDates">${lifespan(p)}${p.living?' · living':''}</div>
+        <div class="ppBadges">${!p.living?'<span class="badge dec">DECEASED</span>':'<span class="badge liv">LIVING</span>'}
+          ${flags.length?`<span class="badge err">${flags.length} FLAG${flags.length>1?'S':''}</span>`:''}</div></div>
+      </div>
+      <section><h5>Immediate family</h5>
+        <div class="famMini">${fa?miniCard(fa.id):''}${mo?miniCard(mo.id):''}${sp?miniCard(sp):''}${!fa&&!mo&&!sp?'<span style="font-size:12px;color:var(--sub)">No relatives recorded yet — see Next steps</span>':''}</div>
+        ${ch.length?`<div class="famMini" style="margin-top:8px">${ch.map(c=>miniCard(c)).join('')}</div>`:''}
+      </section>
+      <section><h5>Facts · citation meter (M6)</h5>
+        ${facts.map(([k,v,s])=>`<div class="factRow"><span class="k">${k}</span><span class="v">${esc(v)}
+          <span class="citeMeter" title="${s}/3 sources">${[0,1,2].map(i=>`<i class="${i<s?'f':''}"></i>`).join('')}</span></span></div>`).join('')}
+      </section>
+      <section><h5>Media & references</h5>
+        <div class="mediaStrip">${Array.from({length:Math.max(1,p.media||0)}).map(()=>'<div class="ph">📷</div>').join('')}
+        <div class="ph" style="cursor:pointer" onclick="toast('Attach photo (demo)')">＋</div></div>
+        <div style="font-size:12px;color:var(--sub);margin-top:7px">${p.src||0} sources · ${childrenOf(pid).length||0} child records · backlinks from ${famWith(pid)?1:0} families</div>
+      </section>
+      ${flags.length?`<section><h5>Open flags for this person</h5>${flags.map(f=>`
+        <div class="flagRow"><span class="sev ${f.sev}">${f.sev}</span><span>${esc(f.text)}</span>
+        <button class="go" onclick="focusFinding('${f.id}')">View ›</button></div>`).join('')}</section>`:''}
+      <div class="ppActs">
+        <button class="sbtn accent" onclick="openEdit('${pid}')">✏️ Edit profile</button>
+        <button class="sbtn" onclick="toast('${DB.hints.find(h=>h.pid===pid)?'Hint found — open Check → Research or the worklist':'No hints available for this person yet (M7 providers run locally)'}')">🔍 Research</button>
+        <button class="sbtn" onclick="goto('tree')">In tree</button>
+      </div></div>`;
+  }
+  /* next steps (M15) */
+  const sug=computeSuggestions();
+  document.getElementById('nsCount').textContent=sug.length;
+  document.getElementById('gtNS').innerHTML=`<div class="gcard"><h4>Next steps <span class="sp"></span><button onclick="goto('home')">Dashboard ›</button></h4>
+    ${sug.map(s=>`<div class="nsRow ${s.cat}"><div class="ic">${s.icon}</div><div class="tx"><b>${esc(s.tx)}</b><span>${esc(s.sub)}</span></div>
+    <button class="go" onclick="${s.act}">Go ›</button></div>`).join('')||'<div class="ckEmpty">All caught up 🎉</div>'}</div>`;
+  /* checker (M2) */
+  const of=openFindings();
+  document.getElementById('ckCount').textContent=of.length;
+  const tabs=[['E','Errors',of.filter(f=>f.sev==='E').length],['W','Warnings',of.filter(f=>f.sev==='W').length],['N','Notices',of.filter(f=>f.sev==='N').length]];
+  document.getElementById('gtCK').innerHTML=`<div class="gcard"><h4>Consistency checker <span class="sp"></span>
+      <button onclick="goto('work')">Worklist ›</button></h4>
+    <div class="sevTabs">${tabs.map(([k,l,c])=>`<button class="${STATE.ckTab===k?'on '+k:''}" onclick="setCkTab('${k}')">${l} · ${c}</button>`).join('')}</div>
+    ${of.filter(f=>f.sev===STATE.ckTab).map(f=>`<div class="ckRow"><span class="sev ${f.sev}">${f.sev}</span>
+      <div class="tx">${esc(f.text)}<span>rule: ${esc(f.rule)} · ${esc(full(P(f.pid))||'')}</span></div>
+      <div class="act"><button onclick="focusFinding('${f.id}')">View</button><button class="ign" onclick="ignoreFinding('${f.id}')">Ignore</button></div></div>`).join('')||'<div class="ckEmpty">No issues in this tier ✓</div>'}
+    <div class="showIgn">☑ Show ignored (${DB.ignored.length}) <span class="sp" style="flex:1"></span>
+      ${DB.ignored.length?`<button class="sbtn" style="font-size:11px;padding:3px 9px" onclick="DB.ignored=[];renderAll()">Clear</button>`:''}</div>
+    ${DB.ignored.length?DB.ignored.map(id=>{const f=DB.findings.find(x=>x.id===id);return f?`<div class="ckRow" style="opacity:.55"><span class="sev ${f.sev}">${f.sev}</span><div class="tx">${esc(f.text)}<span>ignored</span></div></div>`:'';}).join(''):''}
+  </div>`;
+  /* worklist */
+  const wl=worklist();
+  document.getElementById('navWl').textContent=wl.length;
+  document.getElementById('gtWL').innerHTML=`<div class="gcard"><h4>Worklist (M5) <span class="sp"></span>${wl.length} open</h4>
+    ${wl.slice(0,8).map(r=>`<div class="wlRow" onclick="${r.act}"><div class="k ${r.k}">${r.icon}</div><div class="tx">${esc(r.tx)}<span>${esc(r.sub)}</span></div></div>`).join('')||'<div class="ckEmpty">Queue is empty ✓</div>'}</div>`;
+  document.getElementById('navNs').textContent=sug.length?sug.length:'';
+}
+function setCkTab(t){ STATE.ckTab=t; renderGramplets(); }
+function ignoreFinding(id){
+  if(!DB.ignored.includes(id)) DB.ignored.push(id);
+  renderAll(); toast('Issue ignored — decision stored in tree metadata (demo)');
+}
+function focusFinding(id){
+  const f=DB.findings.find(x=>x.id===id); if(!f) return;
+  STATE.ckTab=f.sev; STATE.sel=f.pid;
+  showGramplet('ck'); goto('tree'); renderAll();
+  toast('Focused: '+f.text);
+}
+function reviewHint(id){
+  const h=DB.hints.find(x=>x.id===id); if(!h) return;
+  STATE.sel=h.pid; showGramplet('pp');
+  const m=document.createElement('div'); m.className='dim open'; m.id='hintDim';
+  m.innerHTML=`<div class="modal" style="width:440px"><div class="mhead"><h2>${esc(h.title)}</h2><button class="x" onclick="this.closest('.dim').remove()">✕</button></div>
+  <div class="mbody"><div class="qaTarget"><div class="avatar" style="background:var(--sel)">🔍</div><div><b>${esc(h.detail)}</b><br><span style="font-size:12px;color:var(--sub)">Review before anything is merged — no auto-insert (Verdict X discipline)</span></div></div></div>
+  <div class="mfoot"><button class="sbtn" onclick="dismissHint('${id}');this.closest('.dim').remove()">Dismiss</button>
+  <button class="sbtn accent" onclick="acceptHint('${id}');this.closest('.dim').remove()">Confirm & attach</button></div></div>`;
+  document.body.appendChild(m);
+}
+function acceptHint(id){
+  const h=DB.hints.find(x=>x.id===id); if(!h) return;
+  DB.hints=DB.hints.filter(x=>x.id!==id);
+  const p=P(h.pid); if(p) p.src=(p.src||0)+1;
+  renderAll(); toast('Hint confirmed — fact attached with a source citation');
+}
+function dismissHint(id){ DB.hints=DB.hints.filter(x=>x.id!==id); renderAll(); toast('Hint dismissed'); }
+</script>
+<script>
+/* ================================================================
+   NAVIGATION, FLOWS, BOOT
+   ================================================================ */
+const VIEWS={home:'Home',tree:'Relationship',pedigree:'Pedigree',fan:'Fan Chart',list:'People',media:'Media',work:'Worklist'};
+function goto(v){
+  STATE.view=v;
+  if(v!=='tree') STATE.justOnboarded=false;
+  document.querySelectorAll('#nav .nvi').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  document.getElementById('vTitle').textContent=VIEWS[v];
+  document.getElementById('genSeg').style.display=['tree','pedigree','fan'].includes(v)?'':'none';
+  document.getElementById('classicBtn').style.display=v==='tree'?'':'none';
+  document.getElementById('careDrop').classList.remove('open');
+  toggleNav(false); document.getElementById('gramps').classList.remove('open');
+  renderAll();
+}
+function setMode(m){ goto({family:'tree',pedigree:'pedigree',fan:'fan',list:'list',home:'home'}[m]||'tree'); }
+function renderView(){
+  ({home:renderHome,tree:renderTree,pedigree:renderPedigree,fan:renderFan,list:renderList,media:renderMedia,work:renderWork})[STATE.view]();
+}
+function renderedCount(){
+  const v=STATE.view;
+  if(v==='tree'||v==='pedigree') return document.querySelectorAll('#view .pcard').length;
+  if(v==='fan') return Math.max(1,document.querySelectorAll('#view .fanW').length);
+  if(v==='list'){ const t=document.querySelectorAll('#view tbody tr').length; return t||ids().length; }
+  return ids().length;
+}
+function updateTopbar(){
+  document.getElementById('cNum').textContent=`${renderedCount()} of ${ids().length}`;
+  document.getElementById('gBadge').textContent=openFindings().length;
+  const days=DB.meta.lastBackupDays;
+  document.getElementById('careDot').style.display=days>30?'':'none';
+  document.getElementById('backupWarn').textContent=days>365?'⚠ Last backup: never':'⚠ Last backup: '+days+' days ago';
+  document.getElementById('navRel').textContent=Object.keys(DB.fams).length+' fam';
+  const hb=document.getElementById('homeBackup'); if(hb) hb.textContent=days===0?'today':(days>365?'never':days+' days ago');
+  const tc=document.getElementById('treeChip'); if(tc) tc.innerHTML='🌳 <b>'+esc(DB.meta.treeName||'Family Tree')+'</b>';
+}
+function renderAll(){ applyPrefClasses(); renderView(); renderGramplets(); updateTopbar(); }
+
+/* ---------- Quick-add flow (M12) ---------- */
+const RELS=[
+  ['father','father','M','parents of'],
+  ['mother','mother','F','parents of'],
+  ['spouse','spouse',null,'partner of'],
+  ['partner','another partner',null,'new family with'],
+  ['son','son','M','child of'],
+  ['daughter','daughter','F','child of'],
+  ['brother','brother','M','sibling — shares parents with'],
+  ['sister','sister','F','sibling — shares parents with']
+];
+function openQuickAdd(pid){
+  STATE.justOnboarded=false;
+  STATE.qa=pid; const p=P(pid); if(!p) return;
+  const gcol=s=>s==='F'?'f':s==='M'?'m':'u';
+  document.getElementById('qaTarget').innerHTML=
+    `<div class="avatar" style="background:${!PREF.vivid?'#8b9198':(p.sex==='F'?'var(--female)':'var(--male)')}">${initials(p)}</div>
+     <div><b>${esc(full(p))}</b><br><span style="font-size:12px;color:var(--sub)">${lifespan(p)} — dimmed canvas pattern (S‑A17): the tree stays visible behind this panel</span></div>`;
+  const spSex=p.sex==='M'?'F':'M';
+  document.getElementById('qaPills').innerHTML=RELS.map(([k,label,sex,sub])=>{
+    const g=sex||(k==='spouse'?spSex:'M');
+    return `<button class="pill" onclick="chooseRel('${k}')"><span class="gdot ${gcol(g)}"></span>Add ${label}<small>${sub} ${esc(p.first)}</small></button>`;
+  }).join('');
+  openOv('qaDim');
+}
+function chooseRel(rel){ closeOv('qaDim'); openAdd(STATE.qa, rel); }
+function openAdd(pid, rel){
+  const p=P(pid); if(!p) return;
+  STATE.justOnboarded=false;
+  STATE.add={pid,rel};
+  const label=(RELS.find(r=>r[0]===rel)||[rel,rel])[1];
+  document.getElementById('addTitle').textContent='Add '+label+' — for '+full(p);
+  ['afFirst','afLast','abY','adY'].forEach(i=>document.getElementById(i).value='');
+  const preset={father:'M',mother:'F',son:'M',daughter:'F',brother:'M',sister:'F',spouse:p.sex==='M'?'F':'M',partner:'M',child:'M'}[rel]||'M';
+  document.querySelectorAll('input[name=ag]').forEach(r=>r.checked=r.value===preset);
+  document.querySelector('input[name=ad][value=living]').checked=true;
+  const v=document.getElementById('addVal'); v.className='valmsg'; v.textContent='';
+  openOv('addDim');
+}
+function saveAdd(){
+  const {pid,rel}=STATE.add; const p=P(pid);
+  const first=document.getElementById('afFirst').value.trim()||'Unknown';
+  const last=document.getElementById('afLast').value.trim()||p.last;
+  const sex=document.querySelector('input[name=ag]:checked').value;
+  const dec=document.querySelector('input[name=ad]:checked').value==='deceased';
+  const bY=parseInt(document.getElementById('abY').value)||null;
+  const dY=dec?(parseInt(document.getElementById('adY').value)||null):null;
+  const prec=document.getElementById('aPrec').value;
+  const v=document.getElementById('addVal');
+  /* Guided entry (M6): inline validation */
+  if(dY&&bY&&dY<bY){ v.className='valmsg err'; v.textContent='✕ Death year is before birth year — fix one of them.'; return; }
+  if((rel==='father'||rel==='mother')&&bY&&p.b&&bY>p.b-10){
+    v.className='valmsg warn'; v.textContent='⚠ Parent born less than 10 years before the child — please double-check.';
+  }
+  const id=newId();
+  DB.people[id]={id,first,last,sex,b:bY,d:dY,living:!dec,fa:null,mo:null,src:0,occ:null,media:0,prec};
+  /* link per relation — one transaction conceptually */
+  if(rel==='father'||rel==='mother'){
+    if(rel==='father') p.fa=id; else p.mo=id;
+    const other=rel==='father'?p.mo:p.fa;
+    let fam=Object.values(DB.fams).find(f=>f.ch&&f.ch.includes(pid));
+    if(!fam){ fam={id:'F'+(Object.keys(DB.fams).length+1),h:null,w:null,ch:[pid]}; DB.fams[fam.id]=fam; }
+    if(other){ if(P(other).sex==='M') fam.h=other; else fam.w=other; }
+    if(sex==='M') fam.h=id; else fam.w=id;
+  } else if(rel==='spouse'||rel==='partner'){
+    DB.fams['F'+(Object.keys(DB.fams).length+1)]={id:'F'+Object.keys(DB.fams).length,h:sex==='M'?id:pid,w:sex==='M'?pid:id,ch:[]};
+  } else if(rel==='son'||rel==='daughter'||rel==='child'){
+    let fam=famWith(pid);
+    if(!fam){ fam={id:'F'+(Object.keys(DB.fams).length+1),h:p.sex==='M'?pid:null,w:p.sex==='F'?pid:null,ch:[]}; DB.fams[fam.id]=fam; }
+    fam.ch.push(id);
+  } else { /* brother/sister */
+    const pfam=Object.values(DB.fams).find(f=>f.ch&&f.ch.includes(pid));
+    if(pfam) pfam.ch.push(id);
+    else DB.fams['F'+(Object.keys(DB.fams).length+1)]={id:'F'+Object.keys(DB.fams).length,h:null,w:null,ch:[pid,id]};
+  }
+  closeOv('addDim'); renderAll();
+  toast(`Added ${full(DB.people[id])} — 1 transaction · tree now has ${ids().length} people`);
+}
+
+/* ---------- Edit person (M6 guided entry) ---------- */
+function openEdit(pid){
+  const p=P(pid); if(!p) return;
+  STATE.edit=pid;
+  document.getElementById('edTitle').textContent='Edit — '+full(p);
+  document.getElementById('efFirst').value=p.first; document.getElementById('efLast').value=p.last;
+  document.querySelectorAll('input[name=eg]').forEach(r=>r.checked=(r.value===p.sex||( !p.sex&&r.value==='M')));
+  document.querySelectorAll('input[name=ed]').forEach(r=>r.checked=(r.value===(p.living?'living':'deceased')));
+  document.getElementById('ebY').value=p.b||''; document.getElementById('edY').value=p.d||'';
+  document.getElementById('ePrec').value=p.prec||'Exactly';
+  if(p.occ) document.getElementById('efOcc').value=p.occ;
+  document.getElementById('edMore').style.display='none';
+  document.getElementById('edMoreBtn').textContent='Edit more facts ›';
+  const v=document.getElementById('editVal'); v.className='valmsg'; v.textContent='';
+  openOv('editDim');
+}
+function toggleMore(){
+  const m=document.getElementById('edMore'); const b=document.getElementById('edMoreBtn');
+  const show=m.style.display==='none'; m.style.display=show?'':'none';
+  b.textContent=show?'Fewer facts':'Edit more facts ›';
+}
+function saveEdit(){
+  const pid=STATE.edit, p=P(pid);
+  const first=document.getElementById('efFirst').value.trim()||p.first;
+  const last=document.getElementById('efLast').value.trim()||p.last;
+  const sex=document.querySelector('input[name=eg]:checked').value;
+  const living=document.querySelector('input[name=ed]:checked').value==='living';
+  const bY=parseInt(document.getElementById('ebY').value)||null;
+  const dY=living?(parseInt(document.getElementById('edY').value)||null):(parseInt(document.getElementById('edY').value)||p.d);
+  const v=document.getElementById('editVal');
+  if(dY&&bY&&dY<bY){ v.className='valmsg err'; v.textContent='✕ Death year is before birth year — fix one of them.'; return; }
+  p.first=first; p.last=last; p.sex=sex; p.living=living;
+  p.b=bY; if(!living) p.d=dY; else p.d=null;
+  p.prec=document.getElementById('ePrec').value;
+  if(document.getElementById('edMore').style.display!=='none'){
+    p.occ=document.getElementById('efOcc').value.trim()||null;
+    const es=document.querySelector('input[name=es]:checked'); if(es) p.src=+es.value;
+  }
+  closeOv('editDim'); renderAll();
+  toast('Saved '+full(p)+' — changes committed in one transaction');
+}
+
+/* ---------- Onboarding wizard (M1 / wireframe W1) ---------- */
+function wizGo(n){
+  STATE.wiz.step=n;
+  document.querySelectorAll('.wizPage').forEach(pg=>pg.classList.toggle('on',pg.dataset.w==String(n)));
+  document.querySelectorAll('.wizSteps i').forEach((b,i)=>b.classList.toggle('on',i<n));
+  if(n===3){
+    const v=(id)=>document.getElementById(id).value.trim();
+    const cntPeople=(v('wYouF')?1:0)+(v('wFaF')||v('wFaL')?1:0)+(v('wMoF')||v('wMoL')?1:0)
+      +(v('wGpF')||v('wGmL')||v('wGpF')||v('wGpL')?1:0)+(v('wGmF')?1:0)+(v('wUgF')?1:0)+(v('wVgF')?1:0);
+    const cntFams=((v('wFaF')||v('wMoF'))?1:0)+((v('wGpF')||v('wGmF'))?1:0)+((v('wUgF')||v('wVgF'))?1:0);
+    const names=[v('wYouF')+' '+v('wYouL'),v('wFaF'),v('wMoF'),v('wGpF'),v('wGmF'),v('wUgF'),v('wVgF')].filter(Boolean).join(' · ');
+    document.getElementById('wizReview').innerHTML=`<b>${cntPeople} people and ${cntFams} families will be created in one step.</b><br>
+      The first person you entered becomes your home person.<br>
+      <span style="color:var(--sub);font-size:12.5px">${esc(names||'—')}</span><br>
+      <span style="color:var(--sub);font-size:12.5px">Everything can be undone from the editors.</span>`;
+  }
+}
+function finishWizard(){
+  const v=id=>document.getElementById(id).value.trim();
+  const mk=(first,last,sex)=>{ if(!first&&!last) return null;
+    const id=newId(); DB.people[id]={id,first:first||'Unknown',last:last||'',sex,b:null,d:null,living:true,fa:null,mo:null,src:0,occ:null,media:0}; return id; };
+  const you=mk(v('wYouF'),v('wYouL'),null);
+  if(!you){ toast('Please enter at least your own name'); wizGo(2); return; }
+  const fa=mk(v('wFaF'),v('wFaL'),'M'), mo=mk(v('wMoF'),v('wMoL'),'F');
+  const gp=mk(v('wGpF'),v('wGpL'),'M'), gm=mk(v('wGmF'),v('wGmL'),'F');
+  const ug=mk(v('wUgF'),v('wUgL'),'M'), vg=mk(v('wVgF'),v('wVgL'),'F');
+  if(fa||mo){ DB.fams['F'+(Object.keys(DB.fams).length+1)]={id:'F'+Object.keys(DB.fams).length,h:fa,w:mo,ch:[you]}; if(fa)P(you).fa=fa; if(mo)P(you).mo=mo; }
+  if((gp||gm)&&fa) DB.fams['F'+(Object.keys(DB.fams).length+1)]={id:'F'+Object.keys(DB.fams).length,h:gp,w:gm,ch:[fa]}, P(fa).fa=gp, P(fa).mo=gm;
+  if((ug||vg)&&mo) DB.fams['F'+(Object.keys(DB.fams).length+1)]={id:'F'+Object.keys(DB.fams).length,h:ug,w:vg,ch:[mo]}, P(mo).fa=ug, P(mo).mo=vg;
+  DB.meta.home=you; DB.meta.treeName=(v('wYouL')||'New')+' Family Tree';
+  DB.meta.lastBackupDays=999;
+  closeOv('wizDim');
+  STATE.sel=you; STATE.view='tree'; STATE.justOnboarded=true;
+  renderAll();
+  toast(`Welcome, ${v('wYouF')||'friend'}! ${ids().length} people created — see Next steps to keep growing`);
+}
+function loadSample(){
+  DB=sampleDB(); STATE.sel=DB.meta.home; STATE.justOnboarded=false;
+  closeOv('wizDim'); STATE.view='tree'; renderAll();
+  toast('Sample tree loaded — 13 people · 7 checker issues · 2 hints');
+}
+function skipWizard(){ loadSample(); }
+function restartWizard(){ STATE.justOnboarded=false; openOv('wizDim'); wizGo(1); }
+
+/* ---------- Search overlay (M5) ---------- */
+function openSearch(){
+  openOv('searchDim');
+  const inp=document.getElementById('sIn'); inp.value=''; renderSearch(''); setTimeout(()=>inp.focus(),80);
+}
+function renderSearch(q){
+  q=q.trim().toLowerCase();
+  const res=ids().map(P).filter(p=>!q||full(p).toLowerCase().includes(q)||String(p.b||'').includes(q)||String(p.d||'').includes(q)).slice(0,12);
+  document.getElementById('sRes').innerHTML=res.length?res.map(p=>`
+    <div class="srow" onclick="sGo('${p.id}')"><div class="avatar" style="background:${p.sex==='F'?'var(--female)':p.sex==='M'?'var(--male)':'var(--unk)'}">${initials(p)}</div>
+    <b>${esc(full(p))}</b><span>${lifespan(p)}</span></div>`).join(''):'<div class="snone">No person matches “'+esc(q)+'”</div>';
+}
+function sGo(pid){ closeOv('searchDim'); select(pid); goto('tree'); toast('Opened '+full(P(pid))+' — selected in the tree'); }
+
+/* ---------- Preferences drawer (M13) ---------- */
+function openPrefs(){ document.getElementById('prefDrawer').classList.add('open'); document.getElementById('prefScrim').classList.add('open'); }
+function closePrefs(){ document.getElementById('prefDrawer').classList.remove('open'); document.getElementById('prefScrim').classList.remove('open'); }
+
+/* ---------- Care essentials (M14) ---------- */
+function openCare(){ document.getElementById('careDrop').classList.toggle('open'); }
+function doBackup(){
+  DB.meta.lastBackupDays=0; renderAll();
+  document.getElementById('careDrop').classList.remove('open');
+  toast('Backup created — family-tree archive saved (demo). The suggestion disappears once resolved.');
+}
+function openExport(){ document.getElementById('careDrop').classList.remove('open'); STATE.livingHidden=true; syncPrivChip(); openOv('exportDim'); }
+function syncPrivChip(){
+  const c=document.getElementById('privChip');
+  c.className='privChip'+(STATE.livingHidden?'':' off');
+  c.innerHTML=STATE.livingHidden?'🔒 Living people: hidden <b>· default</b>':'👁 Living people: visible <b>· careful</b>';
+}
+function toggleLiving(){ STATE.livingHidden=!STATE.livingHidden; syncPrivChip(); }
+
+/* ---------- Chrome wiring ---------- */
+function toggleNav(open){
+  document.getElementById('nav').classList.toggle('open',open);
+  document.getElementById('navScrim').classList.toggle('open',open);
+}
+document.getElementById('hamb').onclick=()=>toggleNav(!document.getElementById('nav').classList.contains('open'));
+document.getElementById('grampToggle').onclick=()=>document.getElementById('gramps').classList.toggle('open');
+document.getElementById('searchBtn').onclick=openSearch;
+document.getElementById('careBtn').onclick=openCare;
+document.getElementById('prefBtn').onclick=openPrefs;
+document.getElementById('classicBtn').onclick=function(){
+  STATE.classic=!STATE.classic;
+  this.textContent=STATE.classic?'Use modern cards':'Switch to classic boxes';
+  applyPrefClasses(); renderAll();
+  toast(STATE.classic?'Classic box rendering (§11.2 dual-style path)':'Modern card grammar restored');
+};
+document.querySelectorAll('#nav .nvi').forEach(b=>b.onclick=()=>goto(b.dataset.v));
+document.querySelectorAll('.gt').forEach(b=>b.onclick=()=>showGramplet(b.dataset.gt));
+document.querySelectorAll('#genSeg button').forEach(b=>b.onclick=()=>{ PREF.gen=+b.dataset.g; syncPrefsUI(); renderAll(); });
+document.getElementById('prefGen').onchange=function(){ PREF.gen=+this.value; syncPrefsUI(); renderAll(); };
+document.getElementById('sIn').addEventListener('input',e=>renderSearch(e.target.value));
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){ e.preventDefault(); openSearch(); }
+  if(e.key==='Escape'){
+    document.querySelectorAll('.dim.open').forEach(d=>d.classList.remove('open'));
+    document.getElementById('careDrop').classList.remove('open'); closePrefs();
+  }
+});
+document.querySelectorAll('.dim').forEach(d=>d.addEventListener('click',e=>{ if(e.target===d) d.classList.remove('open'); }));
+window.addEventListener('resize',()=>drawConnectors());
+
+/* ---------- Boot ---------- */
+DB=sampleDB();
+STATE.recent=[];
+STATE.sel=DB.meta.home;
+syncPrefsUI();
+showGramplet('pp');
+goto('tree');
+openOv('wizDim');
+</script>
+
+
+
+
+
+</body>
+</html>
